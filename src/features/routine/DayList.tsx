@@ -1,0 +1,83 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { useState } from 'react'
+import { db } from '../../data/db'
+import { Card } from '../../ui/Card'
+import { Button, TextInput } from './controls'
+import { createDayTemplate, deleteDayTemplate } from './routineData'
+
+export function DayList({ onOpen }: { onOpen: (id: string) => void }) {
+  const templates = useLiveQuery(() => db.dayTemplates.toArray(), [])
+  const counts = useLiveQuery(async () => {
+    const all = await db.templateExercises.toArray()
+    const m: Record<string, number> = {}
+    for (const t of all) m[t.dayTemplateId] = (m[t.dayTemplateId] ?? 0) + 1
+    return m
+  }, [])
+  const [name, setName] = useState('')
+  const [confirmId, setConfirmId] = useState<string | null>(null)
+
+  return (
+    <div className="flex flex-col gap-3">
+      {templates?.map((t) => (
+        <Card key={t.id} className="flex flex-col gap-3">
+          <button type="button" className="flex min-h-11 flex-col text-left" onClick={() => onOpen(t.id)}>
+            <span className="text-lg font-medium">{t.name}</span>
+            <span className="text-sm text-muted">
+              {counts?.[t.id] ?? 0} ejercicios{t.hasCardio ? ' · lleva cardio' : ''}
+            </span>
+          </button>
+          {confirmId === t.id ? (
+            <div className="flex flex-col gap-2">
+              <p className="text-sm text-danger">
+                Se borrarán sus ejercicios y quedará como descanso en el split.
+              </p>
+              <div className="flex gap-2">
+                <Button className="flex-1" onClick={() => setConfirmId(null)}>
+                  Cancelar
+                </Button>
+                <Button
+                  kind="danger"
+                  className="flex-1"
+                  onClick={async () => {
+                    await deleteDayTemplate(db, t.id)
+                    setConfirmId(null)
+                  }}
+                >
+                  Borrar
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex gap-2">
+              <Button className="flex-1" onClick={() => onOpen(t.id)}>
+                Editar
+              </Button>
+              <Button kind="danger" onClick={() => setConfirmId(t.id)}>
+                Borrar
+              </Button>
+            </div>
+          )}
+        </Card>
+      ))}
+      <form
+        className="flex gap-2"
+        onSubmit={async (e) => {
+          e.preventDefault()
+          const t = await createDayTemplate(db, name)
+          setName('')
+          onOpen(t.id)
+        }}
+      >
+        <TextInput
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Nuevo tipo de día"
+          aria-label="Nombre del nuevo tipo de día"
+        />
+        <Button kind="primary" onClick={(e) => e.currentTarget.form?.requestSubmit()}>
+          Crear
+        </Button>
+      </form>
+    </div>
+  )
+}

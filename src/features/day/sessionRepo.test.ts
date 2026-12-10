@@ -1,0 +1,94 @@
+import 'fake-indexeddb/auto'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { RodGymDB } from '../../data/db'
+import {
+  computeAutoStatus,
+  deleteSet,
+  getOrCreateSession,
+  getSession,
+  lastWeightFor,
+  loadHistory,
+  saveCardio,
+  saveSet,
+  setDayException,
+  setSessionStatus,
+} from './sessionRepo'
+import { rirText, targetText } from './dayLogic'
+
+let db: RodGymDB
+beforeEach(async () => {
+  db = new RodGymDB(`test-${Math.random()}`)
+  await db.open()
+  await db.dayTemplates.put({ id: 't1', name: 'Pierna', hasCardio: true })
+  await db.templateExercises.bulkPut([
+    { id: 'a', dayTemplateId: 't1', exerciseId: 'e1', order: 1, sets: 2, repsMin: 6, repsMax: 8, rirTarget: 1 },
+    { id: 'b', dayTemplateId: 't1', exerciseId: 'e2', order: 2, sets: 1, repsMin: 8, repsMax: 8, rirTarget: 2 },
+  ])
+})
+
+const base = { dayTemplateId: 't1', exerciseId: 'e1', weightKg: 60, reps: 6 }
+
+describe('sessionRepo', () => {
+  it('computeAutoStatus', () => {
+    expect(computeAutoStatus(0, 3)).toBeNull()
+    expect(computeAutoStatus(2, 3)).toBe('partial')
+    expect(computeAutoStatus(3, 3)).toBe('done')
+  })
+
+  it('getOrCreateSession no duplica', async () => {
+    const a = await getOrCreateSession('2026-12-09', 't1', db)
+    const b = await getOrCreateSession('2026-12-09', 't1', db)
+    expect(a.id).toBe(b.id)
+    expect(await db.workoutSessions.count()).toBe(1)
+  })
+
+  it('saveSet crea la sesión, actualiza y calcula estado', async () => {
+    await saveSet({ ...base, date: '2026-12-09', setNumber: 1 }, db)
+    expect((await getSession('2026-12-09', db))!.status).toBe('partial')
+    await saveSet({ ...base, date: '2026-12-09', setNumber: 1, weightKg: 62.5 }, db)
+    expect(await db.setLogs.count()).toBe(1)
+    expect((await db.setLogs.toArray())[0]!.weightKg).toBe(62.5)
+    await saveSet({ ...base, date: '2026-12-09', setNumber: 2 }, db)
+    await saveSet({ ...base, exerciseId: 'e2', date: '2026-12-09', setNumber: 1 }, db)
+    expect((await getSession('2026-12-09', db))!.status).toBe('done')
+  })
+
+  it('deleteSet recalcula; el estado manual se respeta', async () => {
+    const l = await saveSet({ ...base, date: '2026-12-09', setNumber: 1 }, db)
+    await saveSet({ ...base, date: '2026-12-09', setNumber: 2 }, db)
+    await saveSet({ ...base, exerciseId: 'e2', date: '2026-12-09', setNumber: 1 }, db)
+    await deleteSet(l.id, db)
+    expect((await getSession('2026-12-09', db))!.status).toBe('partial')
+    await setSessionStatus('2026-12-09', 't1', 'skipped', db)
+    await saveSet({ ...base, date: '2026-12-09', setNumber: 1 }, db)
+    expect((await getSession('2026-12-09', db))!.status).toBe('skipped')
+  })
+
+  it('lastWeightFor usa la sesión anterior, no la actual ni futuras', async () => {
+    expect(await lastWeightFor('e1', '2026-12-09', db)).toBeNull()
+    await saveSet({ ...base, date: '2026-12-02', setNumber: 1, weightKg: 55 }, db)
+    await saveSet({ ...base, date: '2026-12-05', setNumber: 1, weightKg: 60 }, db)
+    await saveSet({ ...base, date: '2026-12-09', setNumber: 1, weightKg: 70 }, db)
+    expect(await lastWeightFor('e1', '2026-12-09', db)).toBe(60)
+    const h = await loadHistory(['e1'], '2026-12-09', db)
+    expect(h.e1!.lastSets).toHaveLength(1)
+    expect(h.e1!.marks!.maxWeight).toBe(70)
+  })
+
+  it('saveCardio y setDayException', async () => {
+    await saveCardio('2026-12-09', 't1', { minutes: 20, km: 3 }, db)
+    await saveCardio('2026-12-09', 't1', { minutes: 25, km: 3 }, db)
+    expect(await db.cardioLogs.count()).toBe(1)
+    await saveCardio('2026-12-09', 't1', {}, db)
+    expect(await db.cardioLogs.count()).toBe(0)
+    await setDayException('2026-12-10', 't1', db)
+    expect(await db.plannedDays.get('2026-12-10')).toEqual({ date: '2026-12-10', dayTemplateId: 't1' })
+  })
+
+  it('textos', () => {
+    expect(rirText([{ rirTarget: 1 }, { rirTarget: 2 }])).toBe('a 1–2 repeticiones del fallo')
+    expect(rirText([{ rirTarget: 2 }])).toBe('a 2 repeticiones del fallo')
+    expect(targetText({ sets: 4, repsMin: 6, repsMax: 6 }, 60)).toBe('4 × 60 kg · 6')
+    expect(targetText({ sets: 3, repsMin: 6, repsMax: 8 }, null)).toBe('3 × peso por definir · 6–8')
+  })
+})

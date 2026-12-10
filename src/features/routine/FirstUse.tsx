@@ -1,0 +1,53 @@
+import { useState } from 'react'
+import { db } from '../../data/db'
+import { loadExampleRoutine } from '../../data/seed'
+import { Card } from '../../ui/Card'
+import { Button } from './controls'
+import { createDayTemplate } from './routineData'
+
+export function FirstUse({ onCreated }: { onCreated: (id: string) => void }) {
+  const [busy, setBusy] = useState(false)
+  return (
+    <div className="flex flex-col gap-4">
+      <div>
+        <h1 className="text-2xl font-semibold">Tu rutina</h1>
+        <p className="mt-1 text-sm text-muted">Aún no tienes ninguna. Elige cómo empezar.</p>
+      </div>
+      <Card className="flex flex-col gap-3">
+        <h2 className="font-medium">Crear mi rutina a mano</h2>
+        <p className="text-sm text-muted">Define tus tipos de día, ejercicios y split semanal.</p>
+        <Button
+          kind="primary"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true)
+            const t = await createDayTemplate(db, 'Mi primer día')
+            onCreated(t.id)
+          }}
+        >
+          Crear mi rutina a mano
+        </Button>
+      </Card>
+      <Card className="flex flex-col gap-3">
+        <h2 className="font-medium">Generar con el planificador</h2>
+        <p className="text-sm text-muted">Un cuestionario corto crea la rutina por ti.</p>
+        <Button disabled>Próximamente</Button>
+      </Card>
+      <Card className="flex flex-col gap-3">
+        <h2 className="font-medium">Cargar rutina de ejemplo</h2>
+        <p className="text-sm text-muted">
+          Pecho, espalda, pierna y ABS en 7 días, con un bloque de 4 semanas. Puedes editarla después.
+        </p>
+        <Button
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true)
+            await loadExampleRoutine(db)
+          }}
+        >
+          Cargar rutina de ejemplo
+        </Button>
+      </Card>
+    </div>
+  )
+}
