@@ -1,0 +1,126 @@
+/** Tipos del modelo de datos (ver docs/PLAN.md, sección 5). Ids: string (crypto.randomUUID). */
+
+/** Fecha local en formato 'YYYY-MM-DD'. */
+export type DateStr = string
+
+/** Día de la semana: 1 = lunes ... 7 = domingo. */
+export type Weekday = 1 | 2 | 3 | 4 | 5 | 6 | 7
+
+export type Intensity = 'heavy' | 'moderate' | 'light'
+export type SessionStatus = 'done' | 'partial' | 'skipped'
+
+export type Goal = 'strength' | 'muscle' | 'fat_loss' | 'health'
+export type Level = 'beginner' | 'intermediate' | 'advanced'
+export type Equipment = 'full_gym' | 'dumbbells' | 'bodyweight'
+
+/** Perfil único (id fijo 'me'). */
+export interface Profile {
+  id: string
+  goal?: Goal
+  level?: Level
+  equipment?: Equipment
+  availableDays?: Weekday[]
+  sessionMinutes?: number
+  limitations?: string[]
+  units: 'kg'
+  /** Fecha (YYYY-MM-DD) de la última copia de seguridad exportada. */
+  lastBackupAt?: string
+}
+
+export interface Exercise {
+  id: string
+  name: string
+  variant?: string
+  muscleGroup: string
+  pattern?: string
+  equipment?: Equipment
+  avoidFor?: string[]
+  isCustom: boolean
+}
+
+export interface DayTemplate {
+  id: string
+  name: string
+  hasCardio: boolean
+}
+
+export interface TemplateExercise {
+  id: string
+  dayTemplateId: string
+  exerciseId: string
+  order: number
+  sets: number
+  repsMin: number
+  repsMax: number
+  rirTarget?: number
+  restSeconds?: number
+}
+
+/** Qué plantilla toca cada día de la semana. dayTemplateId null = descanso. */
+export interface WeeklySplitEntry {
+  weekday: Weekday
+  dayTemplateId: string | null
+}
+
+/**
+ * Una semana de un bloque de entrenamiento.
+ * - label: texto mostrado en la vista del día ("Base", "Sube un poco", "Aprieta", "Descarga").
+ * - intensityPattern: intensidad por día de la semana (1 = lunes ... 7 = domingo).
+ *   Los días que falten en el patrón usan 'moderate'.
+ */
+export interface BlockWeek {
+  label: string
+  intensityPattern: Partial<Record<Weekday, Intensity>>
+}
+
+/**
+ * Bloque de entrenamiento (periodización).
+ * - startDate: fecha (YYYY-MM-DD) del primer día de la semana 1. Normalmente un lunes,
+ *   pero no se exige: la semana N del bloque abarca los días [startDate + 7*(N-1), startDate + 7*N).
+ * - weeks: semanas del bloque, en orden. El bloque está activo para una fecha si cae dentro de
+ *   [startDate, startDate + 7*weeks.length). Fuera de ese rango no aplica (no se repite).
+ * - Si dos bloques cubren la misma fecha, gana el que tenga startDate más reciente.
+ */
+export interface TrainingBlock {
+  id: string
+  name?: string
+  startDate: DateStr
+  weeks: BlockWeek[]
+}
+
+/**
+ * Excepción manual para una fecha concreta (clave primaria: date).
+ * - dayTemplateId: undefined = seguir el split semanal; null = descanso; string = esa plantilla.
+ * - intensity: undefined = seguir el bloque (o 'moderate').
+ */
+export interface PlannedDay {
+  date: DateStr
+  dayTemplateId?: string | null
+  intensity?: Intensity
+  note?: string
+}
+
+export interface WorkoutSession {
+  id: string
+  date: DateStr
+  dayTemplateId: string | null
+  status: SessionStatus
+  notes?: string
+}
+
+export interface SetLog {
+  id: string
+  sessionId: string
+  exerciseId: string
+  setNumber: number
+  weightKg: number
+  reps: number
+  rir?: number
+}
+
+export interface CardioLog {
+  id: string
+  sessionId: string
+  minutes?: number
+  km?: number
+}
