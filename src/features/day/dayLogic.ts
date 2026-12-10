@@ -26,7 +26,12 @@ export function rirText(tes: Pick<TemplateExercise, 'rirTarget'>[]): string {
 }
 
 /** Objetivo "4 × 60 kg · 6" o "4 × peso por definir · 6". */
-export function targetText(te: Pick<TemplateExercise, 'sets' | 'repsMin' | 'repsMax'>, weight: number | null): string {
+export function targetText(
+  te: Pick<TemplateExercise, 'sets' | 'repsMin' | 'repsMax'>,
+  weight: number | null,
+  unit: 'reps' | 'seconds' = 'reps',
+): string {
+  if (unit === 'seconds') return `${te.sets} × ${repsLabel(te)} s`
   const w = weight === null ? 'peso por definir' : `${fmtNum(weight)} kg`
   return `${te.sets} × ${w} · ${repsLabel(te)}`
 }

@@ -20,6 +20,23 @@ describe('catálogo', () => {
   })
 })
 
+describe('unit y order', () => {
+  it('ensureCatalog actualiza unit de existentes sin tocar custom', async () => {
+    await ensureCatalog(db)
+    const { unit: _u, ...plancha } = (await db.exercises.get('plancha'))!
+    await db.exercises.put(plancha)
+    await db.exercises.put({ id: 'custom-x', name: 'X', muscleGroup: 'Abdomen', isCustom: true })
+    await ensureCatalog(db)
+    expect((await db.exercises.get('plancha'))!.unit).toBe('seconds')
+    expect((await db.exercises.get('custom-x'))!.unit).toBeUndefined()
+  })
+  it('seed asigna order 0..n', async () => {
+    await loadExampleRoutine(db, '2026-12-10')
+    const orders = (await db.dayTemplates.toArray()).map((t) => t.order).sort()
+    expect(orders).toEqual([0, 1, 2, 3])
+  })
+})
+
 describe('loadExampleRoutine', () => {
   it('crea plantillas, split y bloque coherentes', async () => {
     await loadExampleRoutine(db, '2026-12-10') // jueves

@@ -25,6 +25,8 @@ export interface Profile {
   units: 'kg'
   /** Fecha (YYYY-MM-DD) de la última copia de seguridad exportada. */
   lastBackupAt?: string
+  /** Primer día de uso (YYYY-MM-DD): los días anteriores no cuentan como planificados. */
+  startDate?: DateStr
 }
 
 export interface Exercise {
@@ -36,12 +38,16 @@ export interface Exercise {
   equipment?: Equipment
   avoidFor?: string[]
   isCustom: boolean
+  /** Unidad del objetivo: repeticiones (por defecto) o segundos (isométricos). */
+  unit?: 'reps' | 'seconds'
 }
 
 export interface DayTemplate {
   id: string
   name: string
   hasCardio: boolean
+  /** Posición en las listas (0..n). */
+  order?: number
 }
 
 export interface TemplateExercise {
@@ -105,6 +111,8 @@ export interface WorkoutSession {
   date: DateStr
   dayTemplateId: string | null
   status: SessionStatus
+  /** true cuando el usuario fijó el estado a mano (no se recalcula). */
+  statusManual?: boolean
   notes?: string
 }
 

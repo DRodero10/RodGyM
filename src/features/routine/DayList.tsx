@@ -3,10 +3,10 @@ import { useState } from 'react'
 import { db } from '../../data/db'
 import { Card } from '../../ui/Card'
 import { Button, TextInput } from './controls'
-import { createDayTemplate, deleteDayTemplate } from './routineData'
+import { createDayTemplate, deleteDayTemplate, listDayTemplates, moveDayTemplate } from './routineData'
 
 export function DayList({ onOpen }: { onOpen: (id: string) => void }) {
-  const templates = useLiveQuery(() => db.dayTemplates.toArray(), [])
+  const templates = useLiveQuery(() => listDayTemplates(db), [])
   const counts = useLiveQuery(async () => {
     const all = await db.templateExercises.toArray()
     const m: Record<string, number> = {}
@@ -18,7 +18,7 @@ export function DayList({ onOpen }: { onOpen: (id: string) => void }) {
 
   return (
     <div className="flex flex-col gap-3">
-      {templates?.map((t) => (
+      {templates?.map((t, i) => (
         <Card key={t.id} className="flex flex-col gap-3">
           <button type="button" className="flex min-h-11 flex-col text-left" onClick={() => onOpen(t.id)}>
             <span className="text-lg font-medium">{t.name}</span>
@@ -51,6 +51,12 @@ export function DayList({ onOpen }: { onOpen: (id: string) => void }) {
             <div className="flex gap-2">
               <Button className="flex-1" onClick={() => onOpen(t.id)}>
                 Editar
+              </Button>
+              <Button aria-label="Subir" disabled={i === 0} className="w-11 px-0" onClick={() => moveDayTemplate(db, t.id, -1)}>
+                ↑
+              </Button>
+              <Button aria-label="Bajar" disabled={i === templates.length - 1} className="w-11 px-0" onClick={() => moveDayTemplate(db, t.id, 1)}>
+                ↓
               </Button>
               <Button kind="danger" onClick={() => setConfirmId(t.id)}>
                 Borrar

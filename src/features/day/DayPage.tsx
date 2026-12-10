@@ -7,6 +7,7 @@ import { addDays, formatLong, todayStr } from '../../lib/dates'
 import { resolveDay } from '../../lib/plan'
 import { Card } from '../../ui/Card'
 import { Chip, intensityLabel } from '../../ui/Chip'
+import { listDayTemplates } from '../routine/routineData'
 import { ExerciseCard } from './ExerciseCard'
 import { parseNum, rirText } from './dayLogic'
 import {
@@ -14,7 +15,6 @@ import {
   saveCardio,
   setDayException,
   setSessionStatus,
-  type DaySession,
 } from './sessionRepo'
 
 const STATUSES: { value: SessionStatus; label: string }[] = [
@@ -55,7 +55,7 @@ export function DayPage() {
       db.weeklySplit.toArray(),
       db.plannedDays.toArray(),
       db.trainingBlocks.toArray(),
-      db.dayTemplates.toArray(),
+      listDayTemplates(db),
       db.exercises.toArray(),
     ])
     const resolved = resolveDay(fecha, { weeklySplit, plannedDays, trainingBlocks })
@@ -63,7 +63,7 @@ export function DayPage() {
     const tes = template
       ? (await db.templateExercises.where('dayTemplateId').equals(template.id).toArray()).sort((a, b) => a.order - b.order)
       : []
-    const session: DaySession | undefined = await db.workoutSessions.where('date').equals(fecha).first()
+    const session = await db.workoutSessions.where('date').equals(fecha).first()
     const logs = session ? await db.setLogs.where('sessionId').equals(session.id).toArray() : []
     const cardio = session ? await db.cardioLogs.where('sessionId').equals(session.id).first() : undefined
     const history = await loadHistory(tes.map((t) => t.exerciseId), fecha)

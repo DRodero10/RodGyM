@@ -124,6 +124,9 @@ const rows: Row[] = [
   ['Cardio', 'Remo', 'Ergómetro', 'cardio', G],
 ]
 
+/** Ejercicios isométricos (objetivo en segundos). */
+const SECONDS = new Set(['plancha'])
+
 export const CATALOG: Exercise[] = rows.map(
   ([muscleGroup, name, variant, pattern, equipment, avoidFor]) => ({
     id: exerciseSlug(name, variant),
@@ -134,13 +137,24 @@ export const CATALOG: Exercise[] = rows.map(
     equipment,
     ...(avoidFor ? { avoidFor } : {}),
     isCustom: false,
+    ...(SECONDS.has(exerciseSlug(name, variant)) ? { unit: 'seconds' as const } : {}),
   }),
 )
 
-/** Inserta los ejercicios del catálogo que falten (idempotente; no pisa los existentes). */
+/** Inserta los ejercicios del catálogo que falten y actualiza `unit` de los existentes no personalizados. */
 export async function ensureCatalog(db: RodGymDB): Promise<number> {
-  const existing = new Set((await db.exercises.toCollection().primaryKeys()) as string[])
+  const existing = new Map(
+    (await db.exercises.toArray()).map((e) => [e.id, e] as const),
+  )
   const missing = CATALOG.filter((e) => !existing.has(e.id))
-  if (missing.length) await db.exercises.bulkPut(missing) // put: tolera llamadas concurrentes
+  const changed: Exercise[] = []
+  for (const c of CATALOG) {
+    const e = existing.get(c.id)
+    if (e && !e.isCustom && (e.unit ?? 'reps') !== (c.unit ?? 'reps')) {
+      const { unit: _u, ...rest } = e
+      changed.push(c.unit ? { ...rest, unit: c.unit } : rest)
+    }
+  }
+  if (missing.length || changed.length) await db.exercises.bulkPut([...missing, ...changed]) // put: tolera llamadas concurrentes
   return missing.length
 }

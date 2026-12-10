@@ -1,12 +1,12 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../data/db'
 import { Card } from '../../ui/Card'
-import { WEEKDAYS, WEEKDAY_LETTERS, setSplitDay } from './routineData'
+import { WEEKDAYS, listDayTemplates, WEEKDAY_LETTERS, setSplitDay } from './routineData'
 
 const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
 
 export function SplitEditor() {
-  const templates = useLiveQuery(() => db.dayTemplates.toArray(), [])
+  const templates = useLiveQuery(() => listDayTemplates(db), [])
   const split = useLiveQuery(() => db.weeklySplit.toArray(), [])
   if (!templates || !split) return null
   return (

@@ -91,13 +91,13 @@ export function DayEditor({ id, onBack }: { id: string; onBack: () => void }) {
                 <div className="flex gap-2">
                   <NumberField label="Series" min={1} value={r.sets} onCommit={(n) => updateTemplateExercise(db, r.id, { sets: n })} />
                   <NumberField
-                    label="Reps mín"
+                    label={r.exercise?.unit === 'seconds' ? 'Seg mín' : 'Reps mín'}
                     min={1}
                     value={r.repsMin}
                     onCommit={(n) => updateTemplateExercise(db, r.id, { repsMin: n, repsMax: Math.max(n, r.repsMax) })}
                   />
                   <NumberField
-                    label="Reps máx"
+                    label={r.exercise?.unit === 'seconds' ? 'Seg máx' : 'Reps máx'}
                     min={1}
                     value={r.repsMax}
                     onCommit={(n) => updateTemplateExercise(db, r.id, { repsMax: n, repsMin: Math.min(n, r.repsMin) })}

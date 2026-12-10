@@ -63,3 +63,29 @@ describe('monthProgress', () => {
     expect(monthProgress(2027, 1, '2026-12-10', plan, [])).toMatchObject({ planned: 0, percent: 0 })
   })
 })
+
+describe('monthProgress con startDate', () => {
+  const plan: PlanData = {
+    weeklySplit: [
+      { weekday: 1, dayTemplateId: 'a' },
+      { weekday: 3, dayTemplateId: 'b' },
+      { weekday: 5, dayTemplateId: 'c' },
+    ],
+    plannedDays: [],
+    trainingBlocks: [],
+  }
+  it('los días anteriores a startDate no cuentan como planificados', () => {
+    // Planificados del 1 al 10: 2, 4, 7, 9. Con inicio el 9: solo el 9.
+    const p = monthProgress(2026, 12, '2026-12-10', plan, [{ date: '2026-12-09', status: 'done' }], '2026-12-09')
+    expect(p).toEqual({ daysInMonth: 31, trained: 1, planned: 1, percent: 100 })
+  })
+  it('una sesión anterior a startDate sigue contando como entrenada', () => {
+    const p = monthProgress(2026, 12, '2026-12-10', plan, [{ date: '2026-12-02', status: 'done' }], '2026-12-09')
+    expect(p.trained).toBe(1)
+    expect(p.planned).toBe(1)
+  })
+  it('startDate posterior al mes: 0 planificados; anterior: todo el mes', () => {
+    expect(monthProgress(2026, 12, '2026-12-10', plan, [], '2027-01-01').planned).toBe(0)
+    expect(monthProgress(2026, 12, '2026-12-10', plan, [], '2026-11-01').planned).toBe(4)
+  })
+})

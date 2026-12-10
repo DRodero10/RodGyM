@@ -18,8 +18,9 @@ const inputCls =
   'w-full rounded-xl border border-line bg-bg px-1 py-3 text-center text-xl font-semibold text-fg outline-none focus:border-accent'
 
 function SetRow({
-  n, log, prefill, onSave, onDelete, repsHint,
+  n, log, prefill, onSave, onDelete, repsHint, seconds,
 }: {
+  seconds: boolean
   n: number
   log: SetLog | undefined
   prefill: { weightKg: number; reps: number } | undefined
@@ -32,7 +33,7 @@ function SetRow({
   const wn = parseNum(w)
   const rn = parseNum(r)
   const step = (d: number) => setW(fmtNum(Math.max(0, (wn ?? 0) + d)))
-  const saved = !!log && log.weightKg === wn && log.reps === rn
+  const saved = !!log && log.weightKg === (wn ?? 0) && log.reps === rn
   return (
     <div className="flex items-center gap-1.5">
       <span className="w-4 text-center text-xs text-muted">{n}</span>
@@ -42,13 +43,13 @@ function SetRow({
       </div>
       <button type="button" aria-label="Sumar 2,5 kg" onClick={() => step(2.5)} className="h-12 w-8 shrink-0 rounded-lg border border-line text-lg text-muted">+</button>
       <div className="w-14 shrink-0">
-        <input aria-label={`Repeticiones serie ${n}`} inputMode="numeric" placeholder={repsHint} value={r} onChange={(e) => setR(e.target.value)} className={inputCls} />
+        <input aria-label={`${seconds ? 'Segundos' : 'Repeticiones'} serie ${n}`} inputMode="numeric" placeholder={repsHint} value={r} onChange={(e) => setR(e.target.value)} className={inputCls} />
       </div>
       <button
         type="button"
         aria-label={`Guardar serie ${n}`}
-        disabled={wn === undefined || rn === undefined}
-        onClick={() => wn !== undefined && rn !== undefined && onSave(wn, rn)}
+        disabled={rn === undefined || (wn === undefined && !seconds)}
+        onClick={() => rn !== undefined && (wn !== undefined || seconds) && onSave(wn ?? 0, rn)}
         className={`h-12 w-11 shrink-0 rounded-xl border text-xl font-bold disabled:opacity-30 ${saved ? 'border-accent bg-accent text-accent-fg' : 'border-accent text-accent'}`}
       >
         ✓
@@ -66,6 +67,7 @@ export function ExerciseCard({ te, exercise, date, dayTemplateId, logs, history 
   const rows = Math.max(te.sets + extra, maxLogged)
   const lastWeight = history?.lastSets.length ? Math.max(...history.lastSets.map((s) => s.weightKg)) : null
   const marks = history?.marks
+  const unit = exercise.unit ?? 'reps'
 
   const save = (setNumber: number, weightKg: number, reps: number) =>
     saveSet({ date, dayTemplateId, exerciseId: exercise.id, setNumber, weightKg, reps })
@@ -77,7 +79,7 @@ export function ExerciseCard({ te, exercise, date, dayTemplateId, logs, history 
           <span className="font-bold">{exercise.name}</span>
           {exercise.variant && <span className="text-muted"> · {exercise.variant}</span>}
         </span>
-        <span className="shrink-0 text-right text-sm font-bold text-accent">{targetText(te, lastWeight)}</span>
+        <span className="shrink-0 text-right text-sm font-bold text-accent">{targetText(te, lastWeight, unit)}</span>
       </button>
       <ProgressBar className="mt-2" value={(done / te.sets) * 100} label={`${done} de ${te.sets} series`} />
 
@@ -98,7 +100,8 @@ export function ExerciseCard({ te, exercise, date, dayTemplateId, logs, history 
                 n={n}
                 log={log}
                 prefill={prefill}
-                repsHint={repsLabel(te)}
+                repsHint={unit === 'seconds' ? 's' : repsLabel(te)}
+                seconds={unit === 'seconds'}
                 onSave={(w, r) => save(n, w, r)}
                 onDelete={async () => {
                   if (log) await deleteSet(log.id)

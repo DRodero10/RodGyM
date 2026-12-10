@@ -9,8 +9,9 @@ import type {
   TrainingBlock,
   Weekday,
 } from '../../data/types'
-import { addDays } from '../../lib/dates'
+import { addDays, todayStr } from '../../lib/dates'
 import { buildBlockWeeks } from '../../data/seed'
+import { ensureStartDate } from '../../data/profile'
 
 export const WEEKDAYS: Weekday[] = [1, 2, 3, 4, 5, 6, 7]
 export const WEEKDAY_LETTERS = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
@@ -43,9 +44,32 @@ export function groupByMuscle<T extends { muscleGroup: string }>(items: T[]): [s
 }
 
 export async function createDayTemplate(db: RodGymDB, name: string): Promise<DayTemplate> {
-  const t: DayTemplate = { id: newId(), name: name.trim() || 'Nuevo día', hasCardio: false }
+  const all = await db.dayTemplates.toArray()
+  const order = all.reduce((m, t) => Math.max(m, t.order ?? -1), -1) + 1
+  const t: DayTemplate = { id: newId(), name: name.trim() || 'Nuevo día', hasCardio: false, order }
   await db.dayTemplates.add(t)
+  await ensureStartDate(db, todayStr())
   return t
+}
+
+/** Ordena por `order` y luego por nombre. */
+export function sortTemplates<T extends { order?: number; name: string }>(list: T[]): T[] {
+  return list
+    .slice()
+    .sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9) || a.name.localeCompare(b.name, 'es'))
+}
+
+export async function listDayTemplates(db: RodGymDB): Promise<DayTemplate[]> {
+  return sortTemplates(await db.dayTemplates.toArray())
+}
+
+/** Mueve un tipo de día arriba/abajo y renumera `order` 0..n. */
+export async function moveDayTemplate(db: RodGymDB, id: string, dir: -1 | 1): Promise<void> {
+  await db.transaction('rw', db.dayTemplates, async () => {
+    const list = await listDayTemplates(db)
+    const moved = moveItem(list, list.findIndex((t) => t.id === id), dir)
+    await db.dayTemplates.bulkPut(moved.map((t, i) => ({ ...t, order: i })))
+  })
 }
 
 export async function updateDayTemplate(

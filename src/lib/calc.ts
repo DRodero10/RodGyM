@@ -47,7 +47,8 @@ export interface MonthProgress {
 
 /**
  * Cumplimiento del mes a hoy. Un día cuenta como entrenado si tiene al menos una
- * sesión 'done' o 'partial' (decisión: 'partial' cuenta). Se limita a [día 1, min(hoy, fin de mes)].
+ * sesión 'done' o 'partial' (decisión: 'partial' cuenta). Los días anteriores a `startDate`
+ * (si se indica) no cuentan como planificados. Se limita a [día 1, min(hoy, fin de mes)].
  */
 export function monthProgress(
   year: number,
@@ -55,6 +56,7 @@ export function monthProgress(
   today: DateStr,
   plan: PlanData,
   sessions: Pick<WorkoutSession, 'date' | 'status'>[],
+  startDate?: DateStr,
 ): MonthProgress {
   const total = daysInMonth(year, month)
   const first = makeDate(year, month, 1)
@@ -72,6 +74,7 @@ export function monthProgress(
   for (let d = 1; d <= total; d++) {
     const date = makeDate(year, month, d)
     if (date > end) break
+    if (startDate && date < startDate) continue
     if (resolveDay(date, plan).dayTemplateId !== null) planned++
   }
 

@@ -8,13 +8,6 @@ import type {
 } from '../../data/types'
 import { bestMarks, type BestMarks } from '../../lib/calc'
 
-/**
- * WorkoutSession con un campo extra no indexado: `statusManual` = true cuando el usuario
- * fijó el estado a mano (entonces no se recalcula automáticamente).
- * Dexie guarda propiedades extra sin problema y la copia de seguridad las conserva.
- */
-export type DaySession = WorkoutSession & { statusManual?: boolean }
-
 /** Estado automático: todas las series objetivo hechas → done; alguna → partial; ninguna → null. */
 export function computeAutoStatus(completedSets: number, targetSets: number): SessionStatus | null {
   if (completedSets <= 0) return null
@@ -22,7 +15,7 @@ export function computeAutoStatus(completedSets: number, targetSets: number): Se
   return 'partial'
 }
 
-export async function getSession(date: DateStr, db: RodGymDB = defaultDb): Promise<DaySession | undefined> {
+export async function getSession(date: DateStr, db: RodGymDB = defaultDb): Promise<WorkoutSession | undefined> {
   return db.workoutSessions.where('date').equals(date).first()
 }
 
@@ -31,18 +24,18 @@ export async function getOrCreateSession(
   date: DateStr,
   dayTemplateId: string | null,
   db: RodGymDB = defaultDb,
-): Promise<DaySession> {
+): Promise<WorkoutSession> {
   return db.transaction('rw', db.workoutSessions, async () => {
     const existing = await getSession(date, db)
     if (existing) return existing
-    const session: DaySession = { id: newId(), date, dayTemplateId, status: 'partial' }
+    const session: WorkoutSession = { id: newId(), date, dayTemplateId, status: 'partial' }
     await db.workoutSessions.add(session)
     return session
   })
 }
 
 /** Series objetivo de la plantilla (suma de `sets`) y series completadas (limitadas a `sets` por ejercicio). */
-async function countSets(session: DaySession, db: RodGymDB) {
+async function countSets(session: WorkoutSession, db: RodGymDB) {
   const logs = await db.setLogs.where('sessionId').equals(session.id).toArray()
   let target = 0
   let completed = 0
@@ -63,7 +56,7 @@ async function countSets(session: DaySession, db: RodGymDB) {
 
 /** Recalcula el estado de la sesión salvo que sea manual. */
 export async function recomputeStatus(sessionId: string, db: RodGymDB = defaultDb): Promise<void> {
-  const session: DaySession | undefined = await db.workoutSessions.get(sessionId)
+  const session: WorkoutSession | undefined = await db.workoutSessions.get(sessionId)
   if (!session || session.statusManual) return
   const { target, completed } = await countSets(session, db)
   const status = computeAutoStatus(completed, target)
@@ -117,7 +110,7 @@ export async function setSessionStatus(
   db: RodGymDB = defaultDb,
 ): Promise<void> {
   const session = await getOrCreateSession(date, dayTemplateId, db)
-  await db.workoutSessions.update(session.id, { status, statusManual: true } as Partial<DaySession>)
+  await db.workoutSessions.update(session.id, { status, statusManual: true })
 }
 
 export interface ExerciseHistory {

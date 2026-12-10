@@ -11,7 +11,24 @@ import { buildMonthGrid, type DayCell } from './grid'
 import type { Intensity, SessionStatus } from '../../data/types'
 
 const WEEKDAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
-const MARKS: Record<SessionStatus, string> = { done: '✓', partial: '◐', skipped: '✕' }
+
+/** Marca de estado; ◐ es un círculo medio relleno dibujado para igualar el tamaño de ✓ y ✕. */
+export function Mark({ status }: { status: SessionStatus }) {
+  if (status === 'partial') {
+    return (
+      <svg
+        viewBox="0 0 12 12"
+        className="inline-block h-[11px] w-[11px] align-[-1px]"
+        role="img"
+        aria-label="a medias"
+      >
+        <circle cx="6" cy="6" r="4.75" fill="none" stroke="currentColor" strokeWidth="1.5" />
+        <path d="M6 1.25a4.75 4.75 0 0 1 0 9.5z" fill="currentColor" />
+      </svg>
+    )
+  }
+  return <span className="text-[11px]">{status === 'done' ? '✓' : '✕'}</span>
+}
 
 const cellStyle: Record<Intensity | 'rest', string> = {
   heavy: 'bg-accent text-accent-fg border-accent',
@@ -29,11 +46,11 @@ function Cell({ cell, onOpen }: { cell: DayCell; onOpen: (d: string) => void }) 
       onClick={() => onOpen(cell.date)}
       aria-label={`${cell.date}${cell.nameLines.length ? ' ' + cell.nameLines.join(' ') : ' descanso'}`}
       aria-current={cell.isToday ? 'date' : undefined}
-      className={`flex h-[58px] min-w-0 flex-col items-start rounded-lg border px-[3px] py-1 text-left leading-tight ${style} ${ring}`}
+      className={`flex h-[58px] min-w-0 flex-col items-start rounded-lg border px-[3px] py-1 text-left leading-tight ${style} ${ring} ${cell.isBeforeStart ? 'opacity-50' : ''}`}
     >
       <span className="flex w-full items-center gap-0.5 text-[13px] font-semibold">
         {cell.day}
-        {cell.status && <span className="text-[11px]">{MARKS[cell.status]}</span>}
+        {cell.status && <Mark status={cell.status} />}
       </span>
       <span className="mt-0.5 w-full overflow-hidden text-[9px] font-medium opacity-80">
         {cell.nameLines.length ? (
@@ -61,14 +78,15 @@ export function CalendarPage() {
   const last = makeDate(year, month, daysInMonth(year, month))
 
   const data = useLiveQuery(async () => {
-    const [weeklySplit, plannedDays, trainingBlocks, dayTemplates, sessions] = await Promise.all([
+    const [weeklySplit, plannedDays, trainingBlocks, dayTemplates, sessions, profile] = await Promise.all([
       db.weeklySplit.toArray(),
       db.plannedDays.toArray(),
       db.trainingBlocks.toArray(),
       db.dayTemplates.toArray(),
       db.workoutSessions.where('date').between(first, last, true, true).toArray(),
+      db.profile.get('me'),
     ])
-    return { weeklySplit, plannedDays, trainingBlocks, dayTemplates, sessions }
+    return { weeklySplit, plannedDays, trainingBlocks, dayTemplates, sessions, startDate: profile?.startDate }
   }, [first, last])
 
   const view = useMemo(() => {
@@ -79,8 +97,8 @@ export function CalendarPage() {
       trainingBlocks: data.trainingBlocks,
     }
     return {
-      grid: buildMonthGrid(year, month, today, plan, data.dayTemplates, data.sessions),
-      progress: monthProgress(year, month, today, plan, data.sessions),
+      grid: buildMonthGrid(year, month, today, plan, data.dayTemplates, data.sessions, data.startDate),
+      progress: monthProgress(year, month, today, plan, data.sessions, data.startDate),
     }
   }, [data, year, month, today])
 
@@ -119,13 +137,13 @@ export function CalendarPage() {
             <div className="text-xs font-medium uppercase tracking-wide text-muted">
               {monthName(year, month)}
             </div>
-            <div className="mt-1 text-xl font-semibold">
+            <div className="mt-1 text-lg font-semibold whitespace-nowrap">
               {progress.trained} de {progress.daysInMonth} días entrenados
             </div>
           </div>
-          <div className="text-right">
+          <div className="shrink-0 text-right">
             <div className="text-3xl font-bold leading-none">{progress.percent}%</div>
-            <div className="mt-1 text-sm text-muted">cumplido a hoy</div>
+            <div className="mt-1 text-xs text-muted">cumplido a hoy</div>
           </div>
         </div>
         <ProgressBar className="mt-4" value={progress.percent} label="Cumplimiento del mes" />
@@ -152,7 +170,9 @@ export function CalendarPage() {
         <Chip variant="heavy">Pesado</Chip>
         <Chip variant="moderate">Moderado</Chip>
         <Chip variant="light">Suave</Chip>
-        <span>· ✓ hecho · ◐ a medias · ✕ no entrené</span>
+        <span className="flex items-center gap-1">
+          · ✓ hecho · <Mark status="partial" /> a medias · ✕ no entrené
+        </span>
       </div>
 
       <Card className="p-3">

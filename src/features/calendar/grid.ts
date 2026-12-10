@@ -14,6 +14,8 @@ export interface DayCell {
   status: SessionStatus | null
   isToday: boolean
   isFuture: boolean
+  /** Anterior al primer día de uso (startDate): sin ✕ y atenuado. */
+  isBeforeStart: boolean
 }
 
 /** Semanas (lunes a domingo); null = hueco fuera del mes. */
@@ -34,6 +36,7 @@ export function buildMonthGrid(
   plan: PlanData,
   templates: Pick<DayTemplate, 'id' | 'name'>[],
   sessions: Pick<WorkoutSession, 'date' | 'status'>[],
+  startDate?: DateStr,
 ): MonthGrid {
   const byDate = new Map<DateStr, SessionStatus>()
   for (const s of sessions) {
@@ -51,7 +54,8 @@ export function buildMonthGrid(
     const r = resolveDay(date, plan)
     const isFuture = date > today
     let status: SessionStatus | null = byDate.get(date) ?? null
-    if (!status && date < today && r.dayTemplateId !== null) status = 'skipped'
+    const isBeforeStart = !!startDate && date < startDate
+    if (!status && !isBeforeStart && date < today && r.dayTemplateId !== null) status = 'skipped'
     const name = r.dayTemplateId !== null ? (names.get(r.dayTemplateId) ?? '') : ''
     flat.push({
       date,
@@ -62,6 +66,7 @@ export function buildMonthGrid(
       status,
       isToday: date === today,
       isFuture,
+      isBeforeStart,
     })
   }
   while (flat.length % 7 !== 0) flat.push(null)

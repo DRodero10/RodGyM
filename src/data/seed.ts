@@ -7,6 +7,7 @@ import type {
   TrainingBlock,
   Weekday,
 } from './types'
+import { ensureStartDate } from './profile'
 import { addDays, todayStr, weekdayOf } from '../lib/dates'
 
 /** [nombre, variante, series, repsMin, repsMax, rir, descanso s] */
@@ -40,14 +41,14 @@ const PIERNA: Line[] = [
   ['Elevación de gemelos de pie', 'Máquina', 4, 10, 15, 1, 60],
   ['Crunch en polea', 'Polea', 3, 12, 15, 1, 60],
   ['Elevación de piernas', 'Colgado', 3, 10, 15, 1, 60],
-  ['Plancha', undefined, 3, 1, 1, 1, 60],
+  ['Plancha', undefined, 3, 30, 45, 1, 60],
 ]
 const ABS: Line[] = [
   ['Crunch en polea', 'Polea', 4, 12, 15, 1, 60],
   ['Elevación de piernas', 'Colgado', 4, 10, 15, 1, 60],
   ['Crunch', 'Máquina', 3, 12, 15, 1, 60],
   ['Giro ruso', 'Mancuerna', 3, 12, 20, 2, 45],
-  ['Plancha', undefined, 3, 1, 1, 1, 60],
+  ['Plancha', undefined, 3, 30, 45, 1, 60],
   ['Rueda abdominal', undefined, 3, 8, 12, 2, 60],
 ]
 
@@ -124,7 +125,7 @@ export async function loadExampleRoutine(db: RodGymDB, today = todayStr()): Prom
     'rw',
     [db.dayTemplates, db.templateExercises, db.weeklySplit, db.trainingBlocks],
     async () => {
-      await db.dayTemplates.bulkAdd(defs.map((d) => ({ id: ids[d.key]!, name: d.name, hasCardio: d.hasCardio })))
+      await db.dayTemplates.bulkAdd(defs.map((d, i) => ({ id: ids[d.key]!, name: d.name, hasCardio: d.hasCardio, order: i })))
       await db.templateExercises.bulkAdd(tes)
       await db.weeklySplit.bulkPut(
         ([1, 2, 3, 4, 5, 6, 7] as Weekday[]).map((w) => ({ weekday: w, dayTemplateId: split[w] })),
@@ -132,4 +133,5 @@ export async function loadExampleRoutine(db: RodGymDB, today = todayStr()): Prom
       await db.trainingBlocks.add(block)
     },
   )
+  await ensureStartDate(db, today)
 }

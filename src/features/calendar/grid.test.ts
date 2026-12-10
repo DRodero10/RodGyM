@@ -81,3 +81,23 @@ describe('buildMonthGrid', () => {
     expect(g.flat().find((c) => c?.day === 7)!.status).toBe('done')
   })
 })
+
+describe('buildMonthGrid con startDate', () => {
+  const sessions = [{ date: '2026-12-01', status: 'done' as const }]
+  const g = buildMonthGrid(2026, 12, '2026-12-10', plan, templates, sessions, '2026-12-10')
+  const cell = (d: number) => g.flat().find((c) => c?.day === d)!
+
+  it('sin ✕ antes de startDate, pero con tipo de día y marca si hay sesión', () => {
+    expect(cell(8).isBeforeStart).toBe(true)
+    expect(cell(8).status).toBeNull() // martes planificado, anterior al inicio
+    expect(cell(8).nameLines).toEqual(['Pierna'])
+    expect(cell(8).intensity).not.toBeUndefined()
+    expect(cell(1).status).toBe('done')
+  })
+  it('desde startDate funciona como siempre', () => {
+    expect(cell(10).isBeforeStart).toBe(false)
+    const g2 = buildMonthGrid(2026, 12, '2026-12-10', plan, templates, [], '2026-12-08')
+    expect(g2.flat().find((c) => c?.day === 8)!.status).toBe('skipped')
+    expect(g2.flat().find((c) => c?.day === 7)!.status).toBeNull()
+  })
+})
