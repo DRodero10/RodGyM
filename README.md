@@ -8,7 +8,7 @@ App web (mobile-first) para:
 
 Se publica con **GitHub Pages** y **tus datos se guardan solo en tu dispositivo** (sin cuentas ni servidor).
 
-> Estado: **Fase 0 (base) hecha**; las pantallas son placeholders.
+> Estado: **Fases 0–3 hechas** (base, rutina manual, calendario y registro del día). Pendiente: planificador automático, progreso y copias de seguridad.
 > El plan completo está en [`docs/PLAN.md`](docs/PLAN.md).
 
 ## Desarrollo
