@@ -7,8 +7,14 @@ export function fmtNum(n: number): string {
 
 /** Parsea "62,5" o "62.5"; undefined si vacío o inválido. */
 export function parseNum(s: string): number | undefined {
-  const n = Number(s.trim().replace(',', '.'))
-  return s.trim() === '' || !Number.isFinite(n) || n < 0 ? undefined : n
+  const t = s.trim().replace(',', '.')
+  return /^(\d+\.?\d*|\.\d+)$/.test(t) ? Number(t) : undefined
+}
+
+/** Repeticiones o segundos: entero ≥ 1; undefined si no lo es. */
+export function parseReps(s: string): number | undefined {
+  const t = s.trim()
+  return /^\d+$/.test(t) && Number(t) >= 1 ? Number(t) : undefined
 }
 
 export function repsLabel(te: Pick<TemplateExercise, 'repsMin' | 'repsMax'>): string {
@@ -25,13 +31,13 @@ export function rirText(tes: Pick<TemplateExercise, 'rirTarget'>[]): string {
   return `a ${min}–${max} repeticiones del fallo`
 }
 
-/** Objetivo "4 × 60 kg · 6" o "4 × peso por definir · 6". */
+/** Objetivo "4 × 60 kg · 6" o "4 × — kg · 6". */
 export function targetText(
   te: Pick<TemplateExercise, 'sets' | 'repsMin' | 'repsMax'>,
   weight: number | null,
   unit: 'reps' | 'seconds' = 'reps',
 ): string {
   if (unit === 'seconds') return `${te.sets} × ${repsLabel(te)} s`
-  const w = weight === null ? 'peso por definir' : `${fmtNum(weight)} kg`
+  const w = weight === null ? '— kg' : `${fmtNum(weight)} kg`
   return `${te.sets} × ${w} · ${repsLabel(te)}`
 }

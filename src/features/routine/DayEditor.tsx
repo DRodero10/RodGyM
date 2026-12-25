@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
+import { MAX_NAME } from '../../data/routineFile'
 import { db } from '../../data/db'
 import type { Exercise, TemplateExercise } from '../../data/types'
 import { runSafe } from '../../lib/runSafe'
@@ -10,8 +11,10 @@ import { useAction } from '../../ui/useAction'
 import { Button, NumberField, TextInput } from './controls'
 import { ExercisePicker } from './ExercisePicker'
 import {
+  DUPLICATE_DAY,
   addTemplateExercise,
   groupByMuscle,
+  isDayNameTaken,
   listTemplateExercises,
   moveTemplateExercise,
   removeTemplateExercise,
@@ -28,7 +31,9 @@ export function DayEditor({ id, onBack }: { id: string; onBack: () => void }) {
     const exs = await db.exercises.bulkGet(tes.map((t) => t.exerciseId))
     return tes.map((t, i) => ({ ...t, exercise: exs[i], muscleGroup: exs[i]?.muscleGroup ?? 'Otros' }))
   }, [id])
+  const templates = useLiveQuery(() => db.dayTemplates.toArray(), [])
   const [picking, setPicking] = useState(false)
+  const [nameError, setNameError] = useState<string | null>(null)
   const { busy, run } = useAction()
   const save = (action: () => unknown) => void runSafe(action, 'No se pudo guardar')
   const move = (teId: string, dir: -1 | 1) => run(() => moveTemplateExercise(db, teId, dir), 'No se pudo mover')
@@ -41,7 +46,6 @@ export function DayEditor({ id, onBack }: { id: string; onBack: () => void }) {
   }, [template, onBack])
 
   if (!template || !rows) return <Loading />
-  const position = new Map(rows.map((r, i) => [r.id, i]))
 
   return (
     <div className="flex flex-col gap-4">
@@ -54,12 +58,29 @@ export function DayEditor({ id, onBack }: { id: string; onBack: () => void }) {
           <TextInput
             key={template.name}
             defaultValue={template.name}
+            maxLength={MAX_NAME}
+            aria-invalid={nameError !== null}
+            onChange={(e) =>
+              setNameError(isDayNameTaken(templates ?? [], e.target.value.trim(), id) ? DUPLICATE_DAY : null)
+            }
             onBlur={(e) => {
               const v = e.currentTarget.value.trim()
-              if (v && v !== template.name) save(() => updateDayTemplate(db, id, { name: v }))
+              if (v && v !== template.name && !isDayNameTaken(templates ?? [], v, id)) {
+                setNameError(null)
+                save(() => updateDayTemplate(db, id, { name: v }))
+              } else {
+                if (v && v !== template.name) setNameError(`${DUPLICATE_DAY}: se mantiene el anterior.`)
+                else setNameError(null)
+                e.currentTarget.value = template.name
+              }
             }}
           />
         </label>
+        {nameError && (
+          <p role="alert" className="text-sm text-danger">
+            {nameError}
+          </p>
+        )}
         <label className="flex min-h-11 items-center gap-3">
           <input
             type="checkbox"
@@ -76,20 +97,19 @@ export function DayEditor({ id, onBack }: { id: string; onBack: () => void }) {
 
       {groupByMuscle(rows).map(([group, items]) => (
         <section key={group} className="flex flex-col gap-2">
-          <h2 className="text-sm font-medium tracking-wide text-muted uppercase">{group}</h2>
-          {items.map((r) => {
-            const i = position.get(r.id)!
+          <h2 className="text-sm font-medium tracking-wide text-muted uppercase [overflow-wrap:anywhere]">{group}</h2>
+          {items.map((r, j) => {
             return (
               <Card key={r.id} className="flex flex-col gap-3">
                 <div className="flex items-start justify-between gap-2">
-                  <div>
+                  <div className="min-w-0 [overflow-wrap:anywhere]">
                     <div className="font-medium">{r.exercise?.name ?? r.exerciseId}</div>
                     {r.exercise?.variant && <div className="text-sm text-muted">{r.exercise.variant}</div>}
                   </div>
-                  <div className="flex gap-1">
+                  <div className="flex shrink-0 gap-1">
                     <Button
                       aria-label="Subir"
-                      disabled={i === 0}
+                      disabled={j === 0}
                       className="w-11 px-0"
                       onClick={() => move(r.id, -1)}
                     >
@@ -97,7 +117,7 @@ export function DayEditor({ id, onBack }: { id: string; onBack: () => void }) {
                     </Button>
                     <Button
                       aria-label="Bajar"
-                      disabled={i === rows.length - 1}
+                      disabled={j === items.length - 1}
                       className="w-11 px-0"
                       onClick={() => move(r.id, 1)}
                     >
@@ -106,24 +126,27 @@ export function DayEditor({ id, onBack }: { id: string; onBack: () => void }) {
                   </div>
                 </div>
                 <div className="flex gap-2">
-                  <NumberField label="Series" min={1} value={r.sets} onCommit={(n) => save(() => updateTemplateExercise(db, r.id, { sets: n }))} />
+                  <NumberField label="Series" min={1} max={20} value={r.sets} onCommit={(n) => save(() => updateTemplateExercise(db, r.id, { sets: n }))} />
                   <NumberField
                     label={r.exercise?.unit === 'seconds' ? 'Seg mín' : 'Reps mín'}
                     min={1}
+                    max={100}
                     value={r.repsMin}
                     onCommit={(n) => save(() => updateTemplateExercise(db, r.id, { repsMin: n, repsMax: Math.max(n, r.repsMax) }))}
                   />
                   <NumberField
                     label={r.exercise?.unit === 'seconds' ? 'Seg máx' : 'Reps máx'}
                     min={1}
+                    max={100}
                     value={r.repsMax}
                     onCommit={(n) => save(() => updateTemplateExercise(db, r.id, { repsMax: n, repsMin: Math.min(n, r.repsMin) }))}
                   />
                 </div>
                 <div className="flex gap-2">
-                  <NumberField label="RIR" value={r.rirTarget} onCommit={(n) => save(() => updateTemplateExercise(db, r.id, { rirTarget: n }))} />
+                  <NumberField label="RIR" max={10} value={r.rirTarget} onCommit={(n) => save(() => updateTemplateExercise(db, r.id, { rirTarget: n }))} />
                   <NumberField
                     label="Descanso (s)"
+                    max={900}
                     value={r.restSeconds}
                     onCommit={(n) => save(() => updateTemplateExercise(db, r.id, { restSeconds: n }))}
                   />

@@ -2,16 +2,16 @@ import { useState } from 'react'
 import { db } from '../../data/db'
 import { Card } from '../../ui/Card'
 import { useAction } from '../../ui/useAction'
+import { downloadBackup } from './Backup'
 import { Button } from './controls'
 import { clearRoutine } from './routineData'
 
 interface Props {
-  onExport: () => Promise<void>
   onCancel: () => void
   onCleared: () => void
 }
 
-export function ClearRoutine({ onExport, onCancel, onCleared }: Props) {
+export function ClearRoutine({ onCancel, onCleared }: Props) {
   const [history, setHistory] = useState(false)
   const { busy, run } = useAction()
 
@@ -33,8 +33,16 @@ export function ClearRoutine({ onExport, onCancel, onCleared }: Props) {
         />
         Borrar también mi historial de entrenos
       </label>
-      <Button disabled={busy} onClick={() => void run(onExport, 'No se pudo exportar')}>
-        Exportar antes de borrar
+      <Button
+        disabled={busy}
+        onClick={() =>
+          void run(async () => {
+            await downloadBackup()
+            await new Promise((r) => setTimeout(r, 800))
+          }, 'No se pudo guardar la copia')
+        }
+      >
+        Guardar copia completa antes de borrar
       </Button>
       <div className="flex gap-2">
         <Button className="flex-1" disabled={busy} onClick={onCancel}>

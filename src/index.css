@@ -99,6 +99,17 @@
       radial-gradient(90% 40% at 0% 0%, rgb(90 160 80 / 0.09), transparent 70%);
   }
 
+  /* Red de seguridad: un nombre largo sin espacios no puede ensanchar la página. */
+  h1,
+  h2,
+  h3,
+  p,
+  button,
+  label,
+  a {
+    overflow-wrap: anywhere;
+  }
+
   button,
   a,
   select,

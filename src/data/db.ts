@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable, type Table } from 'dexie'
+import { dismissToast, toast } from '../ui/toastStore'
 import type {
   CardioLog,
   DayTemplate,
@@ -59,7 +60,35 @@ export const TABLE_NAMES = [
 ] as const
 export type TableName = (typeof TABLE_NAMES)[number]
 
+/**
+ * Avisa cuando otra pestaña impide abrir la base de datos o cuando pide cambiar su versión.
+ * No sustituye a Dexie: en `versionchange` sigue cerrando la conexión por su cuenta.
+ */
+export function watchDbEvents(database: RodGymDB): void {
+  let blockedToast: number | undefined
+  database.on('blocked', () => {
+    blockedToast = toast('Cierra las otras pestañas o ventanas de RodGyM para continuar', { persistent: true })
+  })
+  database.on(
+    'ready',
+    () => {
+      if (blockedToast !== undefined) dismissToast(blockedToast)
+      blockedToast = undefined
+    },
+    true,
+  )
+  // No debe devolver false: eso anularía el cierre que hace Dexie.
+  database.on('versionchange', (event) => {
+    // Sin versión nueva es un borrado de la base de datos, no una actualización.
+    if (!event.newVersion) return
+    toast('Hay una versión nueva de los datos', {
+      action: { label: 'Recargar', onClick: () => window.location.reload() },
+    })
+  })
+}
+
 export const db = new RodGymDB()
+watchDbEvents(db)
 
 export const newId = (): string => crypto.randomUUID()
 

@@ -8,6 +8,8 @@ import { todayStr } from '../lib/dates'
 /** Formato "rodgym-rutina" v1: ver docs/IMPORTAR-RUTINA.md. */
 export const FORMAT = 'rodgym-rutina'
 export const FORMAT_VERSION = 1
+/** Longitud máxima de nombres (día, ejercicio, variante y grupo). */
+export const MAX_NAME = 60
 
 export const WEEK_KEYS = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'] as const
 export type WeekKey = (typeof WEEK_KEYS)[number]
@@ -56,6 +58,22 @@ export function normPlural(s: string): string {
     .join(' ')
 }
 
+/** Clave para comparar nombres de día: sin mayúsculas, tildes ni espacios sobrantes. */
+export function nameKey(s: string): string {
+  return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()
+}
+
+/** `base` recortado a MAX_NAME, con sufijo " (2)", " (3)"… si ya está en `taken` (claves de `nameKey`). */
+export function uniqueName(base: string, taken: Set<string>): string {
+  let name = base.slice(0, MAX_NAME).trim()
+  for (let n = 2; taken.has(nameKey(name)); n++) {
+    const suffix = ` (${n})`
+    name = base.slice(0, MAX_NAME - suffix.length).trim() + suffix
+  }
+  taken.add(nameKey(name))
+  return name
+}
+
 /** Devuelve el primer objeto JSON `{ ... }` completo del texto (tolera ```json y texto alrededor). */
 function extractObject(text: string): string | null {
   const start = text.indexOf('{')
@@ -91,7 +109,7 @@ export function parseRoutineFile(text: string): ParseResult {
   if (raw.formato !== FORMAT) errors.push(`"formato" debe ser "${FORMAT}".`)
   if (raw.version !== FORMAT_VERSION) errors.push(`"version" debe ser ${FORMAT_VERSION}.`)
 
-  const str = (v: unknown, path: string, required = false): string | undefined => {
+  const str = (v: unknown, path: string, required = false, max = MAX_NAME): string | undefined => {
     const dot = path.lastIndexOf('.')
     const where = dot >= 0 ? path.slice(0, dot) : path
     const field = dot >= 0 ? path.slice(dot + 1) : path
@@ -105,6 +123,7 @@ export function parseRoutineFile(text: string): ParseResult {
     }
     const t = v.trim()
     if (!t && required) errors.push(`${where}: falta "${field}"`)
+    if (t.length > max) errors.push(`${path}: demasiado largo (máximo ${max} caracteres)`)
     return t || undefined
   }
   const int = (v: unknown, path: string, min: number, max: number): number | undefined => {
@@ -116,7 +135,7 @@ export function parseRoutineFile(text: string): ParseResult {
     return v
   }
 
-  const nombre = str(raw.nombre, 'nombre')
+  const nombre = str(raw.nombre, 'nombre', false, Infinity)?.slice(0, MAX_NAME)
   const dias: RoutineDay[] = []
   if (!Array.isArray(raw.dias) || raw.dias.length === 0) {
     errors.push('dias: debe haber al menos un día')
@@ -127,8 +146,8 @@ export function parseRoutineFile(text: string): ParseResult {
       const dn = str(d.nombre, `${dp}.nombre`, true)
       if (d.cardio !== undefined && typeof d.cardio !== 'boolean') errors.push(`${dp}.cardio: debe ser true o false`)
       const ejercicios: RoutineExercise[] = []
-      if (!Array.isArray(d.ejercicios) || d.ejercicios.length === 0) {
-        errors.push(`${dp}.ejercicios: debe haber al menos un ejercicio`)
+      if (!Array.isArray(d.ejercicios)) {
+        errors.push(`${dp}.ejercicios: debe ser una lista (puede estar vacía: [])`)
       } else {
         d.ejercicios.forEach((x: unknown, j: number) => {
           const p = `${dp}.ejercicios[${j}]`
@@ -136,7 +155,7 @@ export function parseRoutineFile(text: string): ParseResult {
           const en = str(x.nombre, `${p}.nombre`, true)
           const variante = str(x.variante, `${p}.variante`)
           const grupo = str(x.grupo, `${p}.grupo`)
-          const nota = str(x.nota, `${p}.nota`)
+          const nota = str(x.nota, `${p}.nota`, false, Infinity)
           const series = int(x.series, `${p}.series`, 1, 20)
           let repsMin = int(x.repsMin, `${p}.repsMin`, 1, 100)
           let repsMax = int(x.repsMax, `${p}.repsMax`, 1, 100)
@@ -174,7 +193,7 @@ export function parseRoutineFile(text: string): ParseResult {
     })
     const seen = new Set<string>()
     dias.forEach((d, i) => {
-      const k = norm(d.nombre)
+      const k = nameKey(d.nombre)
       if (seen.has(k)) errors.push(`dias[${i}].nombre: "${d.nombre}" está repetido`)
       seen.add(k)
     })
@@ -185,7 +204,8 @@ export function parseRoutineFile(text: string): ParseResult {
     if (!isObj(raw.semana)) errors.push('semana: debe ser un objeto')
     else {
       semana = {}
-      const byName = new Map(dias.map((d) => [norm(d.nombre), d.nombre]))
+      const byKey = new Map(dias.map((d) => [nameKey(d.nombre), d.nombre]))
+      const byNorm = new Map(dias.map((d) => [norm(d.nombre), d.nombre]))
       for (const [k, v] of Object.entries(raw.semana)) {
         const idx = WEEK_KEYS.indexOf(norm(k) as WeekKey)
         if (idx < 0) {
@@ -195,7 +215,7 @@ export function parseRoutineFile(text: string): ParseResult {
         if (v === null || v === undefined || v === '') semana[(idx + 1) as Weekday] = null
         else if (typeof v !== 'string') errors.push(`semana.${k}: debe ser el nombre de un día o null`)
         else {
-          const found = byName.get(norm(v))
+          const found = byKey.get(nameKey(v)) ?? byNorm.get(norm(v))
           if (found) semana[(idx + 1) as Weekday] = found
           else errors.push(`semana.${k}: "${v}" no es ningún día de la rutina`)
         }
@@ -294,16 +314,14 @@ export async function applyImport(
       }
       const existingDays = await db.dayTemplates.toArray()
       let order = existingDays.reduce((m, t) => Math.max(m, t.order ?? -1), -1) + 1
-      const taken = new Set(existingDays.map((t) => norm(t.name)))
+      const taken = new Set(existingDays.map((t) => nameKey(t.name)))
       const idByName = new Map<string, string>()
 
       for (const d of routine.dias) {
-        let name = d.nombre
-        for (let n = 2; taken.has(norm(name)); n++) name = `${d.nombre} (${n})`
-        taken.add(norm(name))
+        const name = uniqueName(d.nombre, taken)
         const day: DayTemplate = { id: newId(), name, hasCardio: d.cardio, order: order++ }
         await db.dayTemplates.add(day)
-        idByName.set(norm(d.nombre), day.id)
+        idByName.set(nameKey(d.nombre), day.id)
         const tes: TemplateExercise[] = []
         for (const [i, ex] of d.ejercicios.entries()) {
           let found = matchExercise(ex.nombre, ex.variante, list)
@@ -335,7 +353,7 @@ export async function applyImport(
           const has = routine.semana && wd in routine.semana
           if (!has && mode === 'add') continue
           const target = routine.semana?.[wd]
-          await db.weeklySplit.put({ weekday: wd, dayTemplateId: target ? (idByName.get(norm(target)) ?? null) : null })
+          await db.weeklySplit.put({ weekday: wd, dayTemplateId: target ? (idByName.get(nameKey(target)) ?? null) : null })
         }
       }
       if (mode === 'replace') await pruneDanglingExceptions(db)
@@ -352,28 +370,34 @@ export async function exportRoutine(db: RodGymDB) {
   const tes = await db.templateExercises.toArray()
   const exs = new Map((await db.exercises.toArray()).map((e) => [e.id, e] as const))
   const split = new Map((await db.weeklySplit.toArray()).map((s) => [s.weekday, s.dayTemplateId] as const))
-  const nameById = new Map(days.map((d) => [d.id, d.name] as const))
+  // Lo exportado siempre debe poder importarse: los datos antiguos repetidos o fuera de rango se ajustan.
+  const taken = new Set<string>()
+  const nameById = new Map(days.map((d) => [d.id, uniqueName(d.name.trim() || 'Día', taken)] as const))
+  const int = (v: number, min: number, max: number) =>
+    Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : min
+  const cut = (s: string) => s.slice(0, MAX_NAME).trim()
   return {
     formato: FORMAT,
     version: FORMAT_VERSION,
     nombre: 'Mi rutina',
     dias: days.map((d) => ({
-      nombre: d.name,
+      nombre: nameById.get(d.id)!,
       cardio: d.hasCardio,
       ejercicios: tes
         .filter((t) => t.dayTemplateId === d.id)
         .sort((a, b) => a.order - b.order)
         .map((t) => {
           const e = exs.get(t.exerciseId)
+          const repsMin = int(t.repsMin, 1, 100)
           return {
-            nombre: e?.name ?? t.exerciseId,
-            ...(e?.variant ? { variante: e.variant } : {}),
-            grupo: e?.muscleGroup ?? 'Otros',
-            series: t.sets,
-            repsMin: t.repsMin,
-            repsMax: t.repsMax,
-            ...(t.rirTarget !== undefined ? { rir: t.rirTarget } : {}),
-            ...(t.restSeconds !== undefined ? { descansoSeg: t.restSeconds } : {}),
+            nombre: cut(e?.name ?? t.exerciseId),
+            ...(e?.variant ? { variante: cut(e.variant) } : {}),
+            grupo: cut(e?.muscleGroup ?? 'Otros'),
+            series: int(t.sets, 1, 20),
+            repsMin,
+            repsMax: int(t.repsMax, repsMin, 100),
+            ...(t.rirTarget !== undefined ? { rir: int(t.rirTarget, 0, 10) } : {}),
+            ...(t.restSeconds !== undefined ? { descansoSeg: int(t.restSeconds, 0, 900) } : {}),
             unidad: e?.unit === 'seconds' ? 'segundos' : 'reps',
             ...(t.note ? { nota: t.note } : {}),
           }

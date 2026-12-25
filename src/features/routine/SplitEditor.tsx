@@ -31,7 +31,7 @@ export function SplitEditor() {
                 const id = e.target.value || null
                 void runSafe(() => setSplitDay(db, w, id), 'No se pudo guardar')
               }}
-              className="min-h-11 flex-1 rounded-xl border border-line bg-bg px-3"
+              className="min-h-11 w-full min-w-0 flex-1 truncate rounded-xl border border-line bg-bg px-3"
             >
               <option value="">Descanso</option>
               {templates.map((t) => (

@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Exercise, SetLog, TemplateExercise, DateStr } from '../../data/types'
 import { epley1RM } from '../../lib/calc'
 import { runSafe } from '../../lib/runSafe'
 import { ProgressBar } from '../../ui/ProgressBar'
 import { useAction } from '../../ui/useAction'
-import { fmtNum, parseNum, repsLabel, targetText } from './dayLogic'
+import { fmtNum, parseNum, parseReps, repsLabel, targetText } from './dayLogic'
 import { deleteSet, saveSet, type ExerciseHistory } from './sessionRepo'
 
 interface Props {
@@ -17,56 +17,69 @@ interface Props {
 }
 
 const inputCls =
-  'w-full rounded-xl border border-line bg-bg px-1 py-3 text-center text-xl font-semibold text-fg outline-none focus:border-accent'
+  'w-full min-w-0 rounded-xl border bg-bg px-9 py-2.5 text-center text-xl font-semibold text-fg outline-none focus:border-accent'
+const unitCls = 'pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-xs text-muted'
+const squareCls = 'size-11 shrink-0 self-center rounded-xl border text-xl'
+
+/** Lo escrito en una serie y aún sin guardar (se conserva al cerrar el ejercicio). */
+interface Draft {
+  w?: string
+  r?: string
+}
 
 function SetRow({
-  n, log, prefill, onSave, onDelete, canDelete, repsHint, seconds,
+  n, log, prefill, draft, onDraft, onSave, onDelete, canDelete, repsHint, seconds,
 }: {
   seconds: boolean
   n: number
   log: SetLog | undefined
   prefill: { weightKg: number; reps: number } | undefined
+  draft: Draft | undefined
+  onDraft: (d: Draft) => void
   repsHint: string
   onSave: (w: number, r: number) => void
   onDelete: () => void
   canDelete: boolean
 }) {
-  const weightText = () => fmtNum(log?.weightKg ?? prefill?.weightKg ?? 0).replace(/^0$/, '')
-  const repsText = () => String(log?.reps ?? prefill?.reps ?? '')
-  const [w, setW] = useState(weightText)
-  const [r, setR] = useState(repsText)
-  // Si la serie guardada aparece o desaparece (p. ej. al borrarla), los campos se ponen al día.
-  const [logId, setLogId] = useState(log?.id)
-  if (log?.id !== logId) {
-    setLogId(log?.id)
-    setW(weightText())
-    setR(repsText())
-  }
+  const w = draft?.w ?? fmtNum(log?.weightKg ?? prefill?.weightKg ?? 0).replace(/^0$/, '')
+  const r = draft?.r ?? String(log?.reps ?? prefill?.reps ?? '')
   const wn = parseNum(w)
-  const rn = parseNum(r)
-  const step = (d: number) => setW(fmtNum(Math.max(0, (wn ?? 0) + d)))
-  const saved = !!log && log.weightKg === (wn ?? 0) && log.reps === rn
+  const rn = parseReps(r)
+  const wBad = w.trim() !== '' && wn === undefined
+  const rBad = r.trim() !== '' && rn === undefined
+  const valid = rn !== undefined && !wBad && (wn !== undefined || seconds)
+  const step = (d: number) => onDraft({ w: fmtNum(Math.max(0, (wn ?? 0) + d)) })
+  const saved = !!log && valid && log.weightKg === (wn ?? 0) && log.reps === rn
+  const border = (bad: boolean) => (bad ? 'border-danger' : 'border-line')
   return (
-    <div className="flex items-center gap-1.5">
-      <span className="w-4 text-center text-xs text-muted">{n}</span>
-      <button type="button" aria-label="Restar 2,5 kg" onClick={() => step(-2.5)} className="h-12 w-8 shrink-0 rounded-lg border border-line text-lg text-muted">−</button>
-      <div className="min-w-0 flex-1 basis-0">
-        <input aria-label={`Peso serie ${n} (kg)`} inputMode="decimal" placeholder="kg" value={w} onChange={(e) => setW(e.target.value)} className={inputCls} />
+    <div className="flex gap-1.5 border-t border-line/50 pt-3">
+      <span className="w-4 shrink-0 self-center text-center text-xs text-muted">{n}</span>
+      <div className="min-w-0 flex-1 space-y-1.5">
+        <div className="flex gap-1.5">
+          <button type="button" aria-label="Restar 2,5 kg" onClick={() => step(-2.5)} className={`${squareCls} border-line text-muted`}>−</button>
+          <div className="relative min-w-0 flex-1">
+            <input aria-label={`Peso serie ${n} (kg)`} aria-invalid={wBad} inputMode="decimal" placeholder="—" value={w} onChange={(e) => onDraft({ w: e.target.value })} className={`${inputCls} ${border(wBad)}`} />
+            <span aria-hidden className={unitCls}>kg</span>
+          </div>
+          <button type="button" aria-label="Sumar 2,5 kg" onClick={() => step(2.5)} className={`${squareCls} border-line text-muted`}>+</button>
+        </div>
+        <div className="flex gap-1.5">
+          <div className="relative min-w-0 flex-1">
+            <input aria-label={`${seconds ? 'Segundos' : 'Repeticiones'} serie ${n}`} aria-invalid={rBad} inputMode="numeric" placeholder={repsHint} value={r} onChange={(e) => onDraft({ r: e.target.value })} className={`${inputCls} ${border(rBad)}`} />
+            <span aria-hidden className={unitCls}>{seconds ? 's' : 'reps'}</span>
+          </div>
+          <button
+            type="button"
+            aria-label={`Guardar serie ${n}`}
+            disabled={!valid}
+            onClick={() => valid && onSave(wn ?? 0, rn!)}
+            className={`${squareCls} border-accent font-bold disabled:opacity-30 ${saved ? 'animate-pop bg-accent text-accent-fg' : 'text-accent'}`}
+          >
+            ✓
+          </button>
+          <button type="button" aria-label={`Borrar serie ${n}`} disabled={!canDelete} onClick={onDelete} className={`${squareCls} border-transparent text-muted disabled:opacity-30`}>✕</button>
+        </div>
       </div>
-      <button type="button" aria-label="Sumar 2,5 kg" onClick={() => step(2.5)} className="h-12 w-8 shrink-0 rounded-lg border border-line text-lg text-muted">+</button>
-      <div className="w-14 shrink-0">
-        <input aria-label={`${seconds ? 'Segundos' : 'Repeticiones'} serie ${n}`} inputMode="numeric" placeholder={repsHint} value={r} onChange={(e) => setR(e.target.value)} className={inputCls} />
-      </div>
-      <button
-        type="button"
-        aria-label={`Guardar serie ${n}`}
-        disabled={rn === undefined || (wn === undefined && !seconds)}
-        onClick={() => rn !== undefined && (wn !== undefined || seconds) && onSave(wn ?? 0, rn)}
-        className={`h-12 w-11 shrink-0 rounded-xl border text-xl font-bold disabled:opacity-30 ${saved ? 'border-accent bg-accent text-accent-fg' : 'border-accent text-accent'}`}
-      >
-        ✓
-      </button>
-      <button type="button" aria-label={`Borrar serie ${n}`} disabled={!canDelete} onClick={onDelete} className="h-12 w-7 shrink-0 text-muted disabled:opacity-30">✕</button>
     </div>
   )
 }
@@ -74,6 +87,14 @@ function SetRow({
 export function ExerciseCard({ te, exercise, date, dayTemplateId, logs, history }: Props) {
   const [open, setOpen] = useState(false)
   const [extra, setExtra] = useState(0)
+  const [drafts, setDrafts] = useState<Record<number, Draft>>({})
+  // Al quitar una serie se guarda su hueco un instante: así nada sube bajo el dedo (doble toque).
+  const [gap, setGap] = useState(false)
+  useEffect(() => {
+    if (!gap) return
+    const timer = setTimeout(() => setGap(false), 400)
+    return () => clearTimeout(timer)
+  }, [gap])
   const done = new Set(logs.map((l) => l.setNumber)).size
   const maxLogged = logs.reduce((m, l) => Math.max(m, l.setNumber), 0)
   const rows = Math.max(te.sets + extra, maxLogged)
@@ -86,19 +107,23 @@ export function ExerciseCard({ te, exercise, date, dayTemplateId, logs, history 
     runSafe(() => saveSet({ date, dayTemplateId, exerciseId: exercise.id, setNumber, weightKg, reps }), 'No se pudo guardar')
 
   return (
-    <div className="py-3">
-      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-start justify-between gap-3 text-left">
-        <span className="min-w-0">
+    <div className="min-w-0 py-3">
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="block min-h-11 w-full min-w-0 text-left [overflow-wrap:anywhere]">
+        <span className="block">
           <span className="font-bold">{exercise.name}</span>
           {exercise.variant && <span className="text-muted"> · {exercise.variant}</span>}
         </span>
-        <span className="shrink-0 text-right text-sm font-bold text-accent">{targetText(te, lastWeight, unit)}</span>
+        <span className="num mt-0.5 block text-sm font-semibold text-accent">{targetText(te, lastWeight, unit)}</span>
       </button>
       {te.note && <p className="mt-1 text-xs text-muted">{te.note}</p>}
-      <ProgressBar className="mt-2" value={(done / te.sets) * 100} label={`${done} de ${te.sets} series`} />
+      <ProgressBar
+        className="mt-2"
+        value={(done / te.sets) * 100}
+        label={done > te.sets ? `${done} series (${te.sets} objetivo)` : `${done} de ${te.sets} series`}
+      />
 
       {open && (
-        <div className="mt-3 space-y-2">
+        <div className="animate-fade-in mt-3 space-y-3">
           {marks && (
             <p className="text-xs text-muted">
               Mejor marca: {fmtNum(marks.maxWeight)} kg máx · 1RM est. {fmtNum(Math.round(epley1RM(marks.bestSet.weightKg, marks.bestSet.reps) * 10) / 10)} kg
@@ -114,6 +139,8 @@ export function ExerciseCard({ te, exercise, date, dayTemplateId, logs, history 
                 n={n}
                 log={log}
                 prefill={prefill}
+                draft={drafts[n]}
+                onDraft={(d) => setDrafts((all) => ({ ...all, [n]: { ...all[n], ...d } }))}
                 repsHint={unit === 'seconds' ? 's' : repsLabel(te)}
                 seconds={unit === 'seconds'}
                 onSave={(w, r) => save(n, w, r)}
@@ -121,13 +148,26 @@ export function ExerciseCard({ te, exercise, date, dayTemplateId, logs, history 
                 onDelete={() =>
                   run(async () => {
                     if (log) await deleteSet(log.id)
-                    if (n === rows && rows > te.sets) setExtra((x) => Math.max(0, x - 1))
+                    setDrafts(({ [n]: _gone, ...rest }) => rest)
+                    if (n === rows && rows > te.sets) {
+                      setGap(true)
+                      setExtra(Math.max(0, rows - 1 - te.sets))
+                    }
                   }, 'No se pudo borrar')
                 }
               />
             )
           })}
-          <button type="button" onClick={() => setExtra(extra + 1)} className="w-full rounded-xl border border-dashed border-line py-2 text-sm text-muted">
+          {/* Mismo alto que una fila de serie. */}
+          {gap && <div aria-hidden className="h-[6.6875rem]" />}
+          <button
+            type="button"
+            onClick={() => {
+              setGap(false)
+              setExtra(rows - te.sets + 1)
+            }}
+            className="min-h-11 w-full rounded-xl border border-dashed border-line text-sm text-muted"
+          >
             + serie
           </button>
         </div>

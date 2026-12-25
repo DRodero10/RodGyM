@@ -2,6 +2,7 @@ import { db } from '../../data/db'
 import { loadExampleRoutine } from '../../data/seed'
 import { Card } from '../../ui/Card'
 import { useAction } from '../../ui/useAction'
+import { BackupZone } from './Backup'
 import { Button } from './controls'
 import { createDayTemplate } from './routineData'
 
@@ -53,6 +54,7 @@ export function FirstUse({ onCreated, onImport }: { onCreated: (id: string) => v
           Cargar rutina de ejemplo
         </Button>
       </Card>
+      <BackupZone />
     </div>
   )
 }

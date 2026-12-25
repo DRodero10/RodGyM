@@ -11,7 +11,8 @@ import type {
   Weekday,
 } from '../../data/types'
 import { addDays, todayStr } from '../../lib/dates'
-import { buildBlockWeeks } from '../../data/seed'
+import { buildBlockWeeks, nextBlockName } from '../../data/seed'
+import { MAX_NAME, nameKey, uniqueName } from '../../data/routineFile'
 import { ensureStartDate } from '../../data/profile'
 
 export const WEEKDAYS: Weekday[] = [1, 2, 3, 4, 5, 6, 7]
@@ -44,10 +45,37 @@ export function groupByMuscle<T extends { muscleGroup: string }>(items: T[]): [s
   return [...map.entries()]
 }
 
+/**
+ * Intercambia el elemento `id` con el anterior (-1) o siguiente (+1) de su mismo grupo muscular,
+ * que es lo que se ve en pantalla. Devuelve una copia.
+ */
+export function moveInGroup<T extends { id: string; muscleGroup: string }>(list: T[], id: string, dir: -1 | 1): T[] {
+  const copy = list.slice()
+  const from = copy.findIndex((x) => x.id === id)
+  if (from < 0) return copy
+  for (let to = from + dir; to >= 0 && to < copy.length; to += dir) {
+    if (copy[to]!.muscleGroup !== copy[from]!.muscleGroup) continue
+    ;[copy[from], copy[to]] = [copy[to]!, copy[from]!]
+    break
+  }
+  return copy
+}
+
+export const DUPLICATE_DAY = 'Ya hay un día con ese nombre'
+
+/** true si otro tipo de día (distinto de `exceptId`) ya usa el nombre. */
+export function isDayNameTaken(list: DayTemplate[], name: string, exceptId?: string): boolean {
+  const key = nameKey(name.slice(0, MAX_NAME))
+  return list.some((t) => t.id !== exceptId && nameKey(t.name) === key)
+}
+
 export async function createDayTemplate(db: RodGymDB, name: string): Promise<DayTemplate> {
   const all = await db.dayTemplates.toArray()
   const order = all.reduce((m, t) => Math.max(m, t.order ?? -1), -1) + 1
-  const t: DayTemplate = { id: newId(), name: name.trim() || 'Nuevo día', hasCardio: false, order }
+  const wanted = name.trim().slice(0, MAX_NAME).trim()
+  if (wanted && isDayNameTaken(all, wanted)) throw new Error(DUPLICATE_DAY)
+  const final = wanted || uniqueName('Nuevo día', new Set(all.map((x) => nameKey(x.name))))
+  const t: DayTemplate = { id: newId(), name: final, hasCardio: false, order }
   await db.dayTemplates.add(t)
   await ensureStartDate(db, todayStr())
   return t
@@ -78,6 +106,8 @@ export async function updateDayTemplate(
   id: string,
   patch: Partial<Pick<DayTemplate, 'name' | 'hasCardio'>>,
 ): Promise<void> {
+  if (patch.name !== undefined && isDayNameTaken(await db.dayTemplates.toArray(), patch.name, id))
+    throw new Error(DUPLICATE_DAY)
   await db.dayTemplates.update(id, patch)
 }
 
@@ -137,9 +167,14 @@ export async function removeTemplateExercise(db: RodGymDB, id: string): Promise<
 export async function moveTemplateExercise(db: RodGymDB, id: string, dir: -1 | 1): Promise<void> {
   const te = await db.templateExercises.get(id)
   if (!te) return
-  await db.transaction('rw', db.templateExercises, async () => {
+  await db.transaction('rw', [db.templateExercises, db.exercises], async () => {
     const rows = await listTemplateExercises(db, te.dayTemplateId)
-    const moved = moveItem(rows, rows.findIndex((r) => r.id === id), dir)
+    const exs = await db.exercises.bulkGet(rows.map((r) => r.exerciseId))
+    const moved = moveInGroup(
+      rows.map((r, i) => ({ ...r, muscleGroup: exs[i]?.muscleGroup ?? 'Otros' })),
+      id,
+      dir,
+    ).map(({ muscleGroup: _g, ...r }) => r)
     await renumber(db, te.dayTemplateId, moved)
   })
 }
@@ -157,10 +192,11 @@ export async function createCustomExercise(
   db: RodGymDB,
   data: { name: string; variant?: string; muscleGroup: string },
 ): Promise<Exercise> {
-  const variant = data.variant?.trim() || undefined
+  const variant = data.variant?.trim().slice(0, MAX_NAME).trim() || undefined
+  const name = data.name.trim().slice(0, MAX_NAME).trim()
   const ex: Exercise = {
-    id: `custom-${exerciseSlug(data.name, variant)}-${newId().slice(0, 6)}`,
-    name: data.name.trim(),
+    id: `custom-${exerciseSlug(name, variant)}-${newId().slice(0, 6)}`,
+    name,
     ...(variant ? { variant } : {}),
     muscleGroup: data.muscleGroup,
     isCustom: true,
@@ -211,10 +247,14 @@ export async function createBlock(
   startDate: string,
   weeks: BlockWeek[] = buildBlockWeeks(),
 ): Promise<TrainingBlock> {
-  const n = (await db.trainingBlocks.count()) + 1
-  const block: TrainingBlock = { id: newId(), name: `Bloque ${n}`, startDate, weeks }
-  await db.trainingBlocks.add(block)
-  return block
+  return db.transaction('rw', db.trainingBlocks, async () => {
+    const all = await db.trainingBlocks.toArray()
+    const same = all.find((b) => b.startDate === startDate)
+    if (same) throw new Error(`Ya hay un bloque (${same.name ?? 'sin nombre'}) que empieza ese día`)
+    const block: TrainingBlock = { id: newId(), name: nextBlockName(all), startDate, weeks }
+    await db.trainingBlocks.add(block)
+    return block
+  })
 }
 
 export async function deleteBlock(db: RodGymDB, id: string): Promise<void> {
@@ -261,4 +301,11 @@ export async function clearRoutine(db: RodGymDB, { history }: { history: boolean
       await db.exercises.filter((e) => e.isCustom && !used.has(e.id)).delete()
     },
   )
+}
+
+/** Bloque que manda en `today`: de los que lo cubren, el de inicio más reciente. */
+export function currentBlock(blocks: TrainingBlock[], today: string): TrainingBlock | undefined {
+  return blocks
+    .filter((b) => b.startDate <= today && today <= blockEndDate(b))
+    .sort((a, b) => b.startDate.localeCompare(a.startDate))[0]
 }

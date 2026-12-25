@@ -1,7 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useEffect, useState } from 'react'
+import { useLocation } from 'react-router'
 import { ensureCatalog } from '../../data/catalog'
 import { db } from '../../data/db'
+import { BackupZone } from './Backup'
 import { BlockEditor } from './BlockEditor'
 import { ClearRoutine } from './ClearRoutine'
 import { DayEditor } from './DayEditor'
@@ -9,7 +11,9 @@ import { DayList } from './DayList'
 import { exportRoutineJson } from '../../data/routineFile'
 import { runSafe } from '../../lib/runSafe'
 import { Loading } from '../../ui/Loading'
+import { useAction } from '../../ui/useAction'
 import { Button } from './controls'
+import { downloadFile } from './download'
 import { FirstUse } from './FirstUse'
 import { ImportRoutine } from './ImportRoutine'
 import { SplitEditor } from './SplitEditor'
@@ -22,15 +26,9 @@ const TABS: [Tab, string][] = [
 ]
 
 async function downloadRoutine() {
-  const json = await exportRoutineJson(db)
-  const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = 'rodgym-rutina.json'
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  URL.revokeObjectURL(url)
+  downloadFile('rodgym-rutina.json', await exportRoutineJson(db))
+  // Evita que un doble toque descargue dos archivos.
+  await new Promise((r) => setTimeout(r, 800))
 }
 
 export function RoutinePage() {
@@ -39,6 +37,7 @@ export function RoutinePage() {
   const [importing, setImporting] = useState(false)
   const [clearing, setClearing] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  const exporting = useAction()
   const count = useLiveQuery(() => db.dayTemplates.count(), [])
 
   useEffect(() => {
@@ -46,6 +45,16 @@ export function RoutinePage() {
   }, [])
 
   const closeEditor = useCallback(() => setEditing(null), [])
+
+  // Tocar "Rutina" en la barra inferior estando dentro vuelve a la lista.
+  const { key } = useLocation()
+  const [lastKey, setLastKey] = useState(key)
+  if (key !== lastKey) {
+    setLastKey(key)
+    setEditing(null)
+    setImporting(false)
+    setClearing(false)
+  }
 
   if (count === undefined) return <Loading />
   if (importing)
@@ -75,13 +84,16 @@ export function RoutinePage() {
         <Button className="flex-1" onClick={() => { setNotice(null); setClearing(false); setImporting(true) }}>
           Importar rutina
         </Button>
-        <Button className="flex-1" onClick={() => void runSafe(downloadRoutine, 'No se pudo exportar')}>
+        <Button
+          className="flex-1"
+          disabled={exporting.busy}
+          onClick={() => void exporting.run(downloadRoutine, 'No se pudo exportar')}
+        >
           Exportar mi rutina
         </Button>
       </div>
       {clearing ? (
         <ClearRoutine
-          onExport={downloadRoutine}
           onCancel={() => setClearing(false)}
           onCleared={() => {
             setClearing(false)
@@ -114,6 +126,14 @@ export function RoutinePage() {
       {tab === 'dias' && <DayList onOpen={setEditing} />}
       {tab === 'split' && <SplitEditor />}
       {tab === 'bloque' && <BlockEditor />}
+      <BackupZone
+        onRestored={() => {
+          setNotice(null)
+          setClearing(false)
+          setTab('dias')
+          window.scrollTo(0, 0)
+        }}
+      />
     </div>
   )
 }

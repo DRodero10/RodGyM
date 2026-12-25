@@ -69,8 +69,9 @@ export async function recomputeStatus(sessionId: string, db: RodGymDB = defaultD
   const session: WorkoutSession | undefined = await db.workoutSessions.get(sessionId)
   if (!session || session.statusManual) return
   const { target, completed } = await countSets(session, db)
-  const status = computeAutoStatus(completed, target)
-  if (status && status !== session.status) await db.workoutSessions.update(sessionId, { status })
+  // Sin series (solo cardio o notas) la sesión cuenta como 'partial'.
+  const status = computeAutoStatus(completed, target) ?? 'partial'
+  if (status !== session.status) await db.workoutSessions.update(sessionId, { status })
 }
 
 export interface SaveSetInput {
@@ -85,6 +86,8 @@ export interface SaveSetInput {
 
 /** Crea o actualiza la serie (sessionId + exerciseId + setNumber). Crea la sesión si hace falta. */
 export async function saveSet(input: SaveSetInput, db: RodGymDB = defaultDb): Promise<SetLog> {
+  if (!Number.isInteger(input.reps) || input.reps < 1) throw new Error('Las repeticiones deben ser un entero mayor que 0')
+  if (!Number.isFinite(input.weightKg) || input.weightKg < 0) throw new Error('El peso no es válido')
   // En una transacción: dos pulsaciones seguidas no crean la serie dos veces.
   return db.transaction('rw', [db.workoutSessions, db.dayTemplates, db.templateExercises, db.setLogs], async () => {
     const session = await getOrCreateSession(input.date, input.dayTemplateId, db)
@@ -120,16 +123,25 @@ export async function deleteSet(setId: string, db: RodGymDB = defaultDb): Promis
     const log = await db.setLogs.get(setId)
     if (!log) return
     await findSetLogs(log.sessionId, log.exerciseId, log.setNumber, db).delete()
-    const session: WorkoutSession | undefined = await db.workoutSessions.get(log.sessionId)
-    if (!session) return
-    const empty =
-      !session.statusManual &&
-      !session.notes &&
-      (await db.setLogs.where('sessionId').equals(session.id).count()) === 0 &&
-      (await db.cardioLogs.where('sessionId').equals(session.id).count()) === 0
-    if (empty) await db.workoutSessions.delete(session.id)
-    else await recomputeStatus(session.id, db)
+    await settleSession(log.sessionId, db)
   })
+}
+
+/** Sin series, cardio ni notas. */
+async function hasNoData(session: WorkoutSession, db: RodGymDB): Promise<boolean> {
+  return (
+    !session.notes &&
+    (await db.setLogs.where('sessionId').equals(session.id).count()) === 0 &&
+    (await db.cardioLogs.where('sessionId').equals(session.id).count()) === 0
+  )
+}
+
+/** Tras quitar algo: borra la sesión si quedó vacía y sin estado manual; si no, recalcula. */
+async function settleSession(sessionId: string, db: RodGymDB): Promise<void> {
+  const session: WorkoutSession | undefined = await db.workoutSessions.get(sessionId)
+  if (!session) return
+  if (!session.statusManual && (await hasNoData(session, db))) await db.workoutSessions.delete(session.id)
+  else await recomputeStatus(session.id, db)
 }
 
 /** Fija el estado a mano (queda marcado como manual). Crea la sesión si no existe. */
@@ -141,6 +153,31 @@ export async function setSessionStatus(
 ): Promise<void> {
   const session = await getOrCreateSession(date, dayTemplateId, db)
   await db.workoutSessions.update(session.id, { status, statusManual: true })
+}
+
+/**
+ * Pulsar un estado: lo fija a mano; si ya era el estado manual activo, lo quita
+ * (vuelve al automático, o borra la sesión si no tiene nada).
+ */
+export async function toggleSessionStatus(
+  date: DateStr,
+  dayTemplateId: string | null,
+  status: SessionStatus,
+  db: RodGymDB = defaultDb,
+): Promise<void> {
+  await db.transaction(
+    'rw',
+    [db.workoutSessions, db.dayTemplates, db.templateExercises, db.setLogs, db.cardioLogs],
+    async () => {
+      const session = await getSession(date, db)
+      if (session?.statusManual && session.status === status) {
+        await db.workoutSessions.update(session.id, { statusManual: false })
+        await settleSession(session.id, db)
+      } else {
+        await setSessionStatus(date, dayTemplateId, status, db)
+      }
+    },
+  )
 }
 
 export interface ExerciseHistory {
@@ -183,24 +220,40 @@ export async function lastWeightFor(
   return Math.max(...h.lastSets.map((s) => s.weightKg))
 }
 
-/** Guarda el cardio del día (uno por sesión). Si ambos valores están vacíos, lo borra. */
+/**
+ * Guarda el cardio del día (uno por sesión). Vacío o 0 en ambos lo borra (y la sesión, si queda vacía).
+ * No crea sesión sin valores ni escribe si nada cambia.
+ */
 export async function saveCardio(
   date: DateStr,
   dayTemplateId: string | null,
   values: { minutes?: number; km?: number },
   db: RodGymDB = defaultDb,
 ): Promise<void> {
-  await db.transaction('rw', [db.workoutSessions, db.dayTemplates, db.cardioLogs], async () => {
-    const session = await getOrCreateSession(date, dayTemplateId, db)
-    const mine = db.cardioLogs.where('sessionId').equals(session.id)
-    if (values.minutes === undefined && values.km === undefined) {
-      await mine.delete()
-      return
-    }
-    const existing = await mine.first()
-    const log: CardioLog = { id: existing?.id ?? newId(), sessionId: session.id, ...values }
-    await db.cardioLogs.put(log)
-  })
+  const minutes = values.minutes || undefined
+  const km = values.km || undefined
+  await db.transaction(
+    'rw',
+    [db.workoutSessions, db.dayTemplates, db.templateExercises, db.setLogs, db.cardioLogs],
+    async () => {
+      const previous = await getSession(date, db)
+      const existing = previous && (await db.cardioLogs.where('sessionId').equals(previous.id).first())
+      if (existing?.minutes === minutes && existing?.km === km) return
+      if (minutes === undefined && km === undefined) {
+        await db.cardioLogs.where('sessionId').equals(previous!.id).delete()
+        await settleSession(previous!.id, db)
+        return
+      }
+      const session = await getOrCreateSession(date, dayTemplateId, db)
+      const log: CardioLog = {
+        id: existing?.id ?? newId(),
+        sessionId: session.id,
+        ...(minutes !== undefined ? { minutes } : {}),
+        ...(km !== undefined ? { km } : {}),
+      }
+      await db.cardioLogs.put(log)
+    },
+  )
 }
 
 /** Excepción manual: ese día se entrena `dayTemplateId` (p. ej. un día de descanso). */
@@ -211,4 +264,20 @@ export async function setDayException(
 ): Promise<void> {
   const existing = await db.plannedDays.get(date)
   await db.plannedDays.put({ ...existing, date, dayTemplateId })
+}
+
+/**
+ * Quita el cambio de plantilla de un día (vuelve a mandar el split). El historial (series,
+ * cardio, notas) se conserva; una sesión que solo tenía estado se borra.
+ */
+export async function removeDayException(date: DateStr, db: RodGymDB = defaultDb): Promise<void> {
+  await db.transaction('rw', [db.plannedDays, db.workoutSessions, db.setLogs, db.cardioLogs], async () => {
+    const existing = await db.plannedDays.get(date)
+    if (!existing) return
+    const { dayTemplateId: _gone, ...rest } = existing
+    if (rest.intensity === undefined && !rest.note) await db.plannedDays.delete(date)
+    else await db.plannedDays.put(rest)
+    const session = await getSession(date, db)
+    if (session && (await hasNoData(session, db))) await db.workoutSessions.delete(session.id)
+  })
 }

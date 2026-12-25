@@ -62,7 +62,7 @@ FORMATO
 }
 
 CAMPOS
-- Obligatorios: "formato" (siempre "rodgym-rutina"), "version" (siempre 1), "dias" (al menos 1), en cada día "nombre" y "ejercicios" (al menos 1), y en cada ejercicio "nombre".
+- Obligatorios: "formato" (siempre "rodgym-rutina"), "version" (siempre 1), "dias" (al menos 1), en cada día "nombre" y "ejercicios" (al menos 1), y en cada ejercicio "nombre". Los nombres (de días, ejercicios y variantes) tienen como máximo 60 caracteres.
 - Opcionales y su valor por defecto: "nombre" de la rutina; "cardio" false; "variante" (Barra, Mancuerna, Polea, Máquina, Peso corporal…); "grupo"; "series" 3 (1–20); "repsMin" 8 y "repsMax" 12 (1–100; si solo sabes uno, pon el mismo en los dos); "rir" 2 (repeticiones en reserva, 0–10); "descansoSeg" 90 (0–900); "unidad" "reps" o "segundos"; "nota" (texto libre).
 - "grupo" debe ser exactamente uno de: Pecho, Espalda, Hombro, Bíceps, Tríceps, Cuádriceps, Femoral, Glúteo, Gemelo, Abdomen, Cardio.
 - "semana": claves lunes, martes, miercoles, jueves, viernes, sabado, domingo (sin tildes). Cada valor es el nombre EXACTO de un día de "dias", o null si es descanso.

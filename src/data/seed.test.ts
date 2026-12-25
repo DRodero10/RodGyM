@@ -53,6 +53,17 @@ describe('loadExampleRoutine', () => {
     expect(first.exerciseId).toBe('sentadilla-hack-squat')
     expect(first.sets).toBe(4)
   })
+  it('recargar tras borrar todos los días no duplica el bloque', async () => {
+    await loadExampleRoutine(db, '2026-12-10')
+    await db.dayTemplates.clear()
+    await db.templateExercises.clear()
+    await loadExampleRoutine(db, '2026-12-11')
+    expect(await db.trainingBlocks.count()).toBe(1)
+    await db.dayTemplates.clear()
+    await loadExampleRoutine(db, '2027-03-10') // el bloque ya pasó: se crea otro
+    const names = (await db.trainingBlocks.orderBy('startDate').toArray()).map((b) => b.name)
+    expect(names).toEqual(['Bloque 1', 'Bloque 2'])
+  })
   it('mondayOf', () => {
     expect(mondayOf('2026-12-13')).toBe('2026-12-07')
     expect(mondayOf('2026-12-07')).toBe('2026-12-07')

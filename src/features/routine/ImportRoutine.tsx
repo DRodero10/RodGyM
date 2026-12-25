@@ -1,15 +1,21 @@
-import { useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { useRef, useState } from 'react'
 import { db } from '../../data/db'
 import {
   applyImport,
+  nameKey,
   parseRoutineFile,
   previewImport,
+  uniqueName,
   type PreviewDay,
   type RoutineFile,
 } from '../../data/routineFile'
 import { runSafe } from '../../lib/runSafe'
 import { Card } from '../../ui/Card'
 import { Button } from './controls'
+import { WEEKDAYS } from './routineData'
+
+const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
 
 const HELP_URL = 'https://github.com/DRodero10/RodGyM/blob/main/docs/IMPORTAR-RUTINA.md'
 
@@ -26,18 +32,45 @@ export function ImportRoutine({ hasRoutine, onBack, onDone }: Props) {
   const [preview, setPreview] = useState<PreviewDay[]>([])
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
+  // Cada cambio de texto o archivo sube la versión: una revisión anterior ya no vale.
+  const version = useRef(0)
+
+  // Días de la semana que "Añadir" sustituirá por lo que diga el archivo.
+  const overwritten = useLiveQuery(async () => {
+    const semana = routine?.semana
+    if (!semana) return []
+    const names = new Map((await db.dayTemplates.toArray()).map((d) => [d.id, d.name] as const))
+    const split = new Map((await db.weeklySplit.toArray()).map((s) => [s.weekday, s.dayTemplateId] as const))
+    // Al añadir, un nombre repetido se guarda con sufijo: se muestra el nombre que quedará.
+    const taken = new Set([...names.values()].map(nameKey))
+    const added = new Map(routine.dias.map((d) => [nameKey(d.nombre), uniqueName(d.nombre, taken)] as const))
+    return WEEKDAYS.filter((w) => w in semana).flatMap((w) => {
+      const before = names.get(split.get(w) ?? '')
+      const after = semana[w] ? added.get(nameKey(semana[w])) : undefined
+      if (!before && !after) return []
+      return [`${DIAS[w - 1]}: ${before ?? 'descanso'} → ${after ?? 'descanso'}`]
+    })
+  }, [routine])
+
+  const invalidate = () => {
+    version.current++
+    setErrors([])
+    setRoutine(null)
+    setConfirming(false)
+  }
 
   const review = async (value: string) => {
-    setConfirming(false)
+    invalidate()
+    const mine = version.current
     const r = parseRoutineFile(value)
     if (!r.ok) {
       setErrors(r.errors)
-      setRoutine(null)
       return
     }
-    setErrors([])
+    const days = await previewImport(r.routine, db)
+    if (version.current !== mine) return
+    setPreview(days)
     setRoutine(r.routine)
-    setPreview(await previewImport(r.routine, db))
   }
 
   const run = async (mode: 'replace' | 'add') => {
@@ -77,6 +110,7 @@ export function ImportRoutine({ hasRoutine, onBack, onDone }: Props) {
               const f = e.target.files?.[0]
               if (!f) return
               const input = e.target
+              invalidate()
               await runSafe(async () => {
                 const t = await f.text()
                 setText(t)
@@ -90,7 +124,10 @@ export function ImportRoutine({ hasRoutine, onBack, onDone }: Props) {
           <span className="text-muted">o pega aquí el texto que te dio la IA</span>
           <textarea
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              setText(e.target.value)
+              invalidate()
+            }}
             rows={8}
             aria-label="Texto de la rutina"
             className="w-full rounded-xl border border-line bg-bg p-3 font-mono text-xs text-fg"
@@ -107,7 +144,7 @@ export function ImportRoutine({ hasRoutine, onBack, onDone }: Props) {
       {errors.length > 0 && (
         <Card className="flex flex-col gap-2 border-danger" role="alert">
           <h2 className="font-medium text-danger">No he podido leer la rutina</h2>
-          <ul className="list-disc pl-5 text-sm">
+          <ul className="list-disc pl-5 text-sm [overflow-wrap:anywhere]">
             {errors.map((er, i) => (
               <li key={i}>{er}</li>
             ))}
@@ -118,17 +155,17 @@ export function ImportRoutine({ hasRoutine, onBack, onDone }: Props) {
       {routine && (
         <>
           <section className="flex flex-col gap-2" aria-label="Vista previa">
-            <h2 className="font-medium">{routine.nombre ?? 'Vista previa'}</h2>
+            <h2 className="font-medium [overflow-wrap:anywhere]">{routine.nombre ?? 'Vista previa'}</h2>
             {preview.map((d, i) => (
               <Card key={i} className="flex flex-col gap-1">
-                <div className="font-medium">
+                <div className="font-medium [overflow-wrap:anywhere]">
                   {d.nombre}
                   {d.cardio && <span className="text-sm text-muted"> · cardio</span>}
                 </div>
                 <ul className="text-sm">
                   {d.ejercicios.map((x, j) => (
                     <li key={j} className="flex items-baseline justify-between gap-2 py-0.5">
-                      <span>
+                      <span className="min-w-0 [overflow-wrap:anywhere]">
                         {x.ex.nombre}
                         {x.ex.variante && <span className="text-muted"> · {x.ex.variante}</span>}
                         {!x.existing && (
@@ -145,6 +182,16 @@ export function ImportRoutine({ hasRoutine, onBack, onDone }: Props) {
               </Card>
             ))}
           </section>
+          {hasRoutine && overwritten && overwritten.length > 0 && (
+            <div className="rounded-xl border border-danger p-3 text-sm [overflow-wrap:anywhere]" role="note">
+              <p className="font-medium">Si añades, se sobrescribe tu semana:</p>
+              <ul>
+                {overwritten.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           {!hasRoutine ? (
             <Button kind="primary" disabled={busy} onClick={() => run('replace')}>
               Importar

@@ -76,6 +76,12 @@ export function mondayOf(fecha: string): string {
   return addDays(fecha, 1 - weekdayOf(fecha))
 }
 
+/** "Bloque N" con N = mayor número usado + 1. */
+export function nextBlockName(blocks: { name?: string }[]): string {
+  const max = blocks.reduce((m, b) => Math.max(m, Number(/^Bloque (\d+)$/.exec(b.name ?? '')?.[1] ?? 0)), 0)
+  return `Bloque ${max + 1}`
+}
+
 /** Crea la rutina de ejemplo (catálogo, plantillas, split y bloque de 4 semanas). */
 export async function loadExampleRoutine(db: RodGymDB, today = todayStr()): Promise<void> {
   await ensureCatalog(db)
@@ -114,13 +120,6 @@ export async function loadExampleRoutine(db: RodGymDB, today = todayStr()): Prom
     6: ids.espalda!,
     7: ids.pierna!,
   }
-  const block: TrainingBlock = {
-    id: newId(),
-    name: 'Bloque 1',
-    startDate: mondayOf(today),
-    weeks: buildBlockWeeks(),
-  }
-
   await db.transaction(
     'rw',
     [db.dayTemplates, db.templateExercises, db.weeklySplit, db.trainingBlocks],
@@ -130,7 +129,18 @@ export async function loadExampleRoutine(db: RodGymDB, today = todayStr()): Prom
       await db.weeklySplit.bulkPut(
         ([1, 2, 3, 4, 5, 6, 7] as Weekday[]).map((w) => ({ weekday: w, dayTemplateId: split[w] })),
       )
-      await db.trainingBlocks.add(block)
+      // Si ya hay un bloque que cubre hoy se respeta: no se duplica.
+      const blocks = await db.trainingBlocks.toArray()
+      const covered = blocks.some((b) => b.startDate <= today && today <= addDays(b.startDate, b.weeks.length * 7 - 1))
+      if (!covered) {
+        const block: TrainingBlock = {
+          id: newId(),
+          name: nextBlockName(blocks),
+          startDate: mondayOf(today),
+          weeks: buildBlockWeeks(),
+        }
+        await db.trainingBlocks.add(block)
+      }
     },
   )
   await ensureStartDate(db, today)

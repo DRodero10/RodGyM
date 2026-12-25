@@ -168,3 +168,43 @@ describe('applyImport', () => {
     expect(again.semana.domingo).toBeNull()
   })
 })
+
+describe('lo exportado siempre se puede importar', () => {
+  const reparse = async () => parseRoutineFile(await exportRoutineJson(db))
+
+  it('día sin ejercicios, nombres repetidos, largos y valores fuera de rango', async () => {
+    await db.dayTemplates.bulkAdd([
+      { id: 'a', name: 'Torso', hasCardio: false, order: 0 },
+      { id: 'b', name: 'torso', hasCardio: false, order: 1 },
+      { id: 'c', name: 'L'.repeat(90), hasCardio: false, order: 2 },
+    ])
+    await db.exercises.add({ id: 'x', name: 'E'.repeat(90), variant: 'V'.repeat(90), muscleGroup: 'Pecho', isCustom: true })
+    await db.templateExercises.add({
+      id: 't', dayTemplateId: 'b', exerciseId: 'x', order: 0,
+      sets: 2.5, repsMin: 150, repsMax: 150, rirTarget: 15, restSeconds: 1200,
+    })
+    await db.weeklySplit.put({ weekday: 1, dayTemplateId: 'b' })
+    const r = await reparse()
+    if (!r.ok) throw new Error(r.errors.join())
+    expect(r.routine.dias.map((d) => d.nombre)).toEqual(['Torso', 'torso (2)', 'L'.repeat(60)])
+    expect(r.routine.dias[0]!.ejercicios).toEqual([])
+    expect(r.routine.dias[1]!.ejercicios[0]).toMatchObject({ series: 3, repsMin: 100, repsMax: 100, rir: 10, descansoSeg: 900 })
+    expect(r.routine.semana?.[1]).toBe('torso (2)')
+    const other = new RodGymDB(`test-${Math.random()}`)
+    await other.open()
+    await applyImport(r.routine, other, 'replace')
+    expect(await other.dayTemplates.count()).toBe(3)
+  })
+
+  it('rechaza nombres de más de 60 caracteres', () => {
+    const r = parseRoutineFile(
+      JSON.stringify({
+        formato: 'rodgym-rutina',
+        version: 1,
+        dias: [{ nombre: 'd'.repeat(61), ejercicios: [{ nombre: 'e'.repeat(61) }] }],
+      }),
+    )
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.errors.filter((e) => e.includes('demasiado largo'))).toHaveLength(2)
+  })
+})

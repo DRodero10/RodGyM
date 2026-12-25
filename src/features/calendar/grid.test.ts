@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildMonthGrid, splitName } from './grid'
+import { buildMonthGrid, splitName, parseMonthParam } from './grid'
 import type { PlanData } from '../../lib/plan'
 
 const plan: PlanData = {
@@ -99,5 +99,12 @@ describe('buildMonthGrid con startDate', () => {
     const g2 = buildMonthGrid(2026, 12, '2026-12-10', plan, templates, [], '2026-12-08')
     expect(g2.flat().find((c) => c?.day === 8)!.status).toBe('skipped')
     expect(g2.flat().find((c) => c?.day === 7)!.status).toBeNull()
+  })
+})
+
+describe('parseMonthParam', () => {
+  it('acepta AAAA-MM y rechaza lo demás', () => {
+    expect(parseMonthParam('2026-11')).toEqual({ year: 2026, month: 11 })
+    for (const bad of [null, '', '2026-13', '2026-1', 'x']) expect(parseMonthParam(bad)).toBeUndefined()
   })
 })

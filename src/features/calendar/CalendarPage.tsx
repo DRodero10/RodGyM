@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useMemo } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../data/db'
 import { Card } from '../../ui/Card'
@@ -8,7 +8,7 @@ import { Loading } from '../../ui/Loading'
 import { ProgressBar } from '../../ui/ProgressBar'
 import { daysInMonth, makeDate, monthName, parseDate, todayStr } from '../../lib/dates'
 import { monthProgress } from '../../lib/calc'
-import { buildMonthGrid, type DayCell } from './grid'
+import { buildMonthGrid, parseMonthParam, type DayCell } from './grid'
 import type { Intensity, SessionStatus } from '../../data/types'
 
 const WEEKDAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
@@ -72,8 +72,14 @@ export function CalendarPage() {
   const navigate = useNavigate()
   const today = todayStr()
   const t = parseDate(today)
-  const [ym, setYm] = useState({ year: t.year, month: t.month })
+  // El mes va en la URL (?m=2026-11) para que "atrás" desde un día lo conserve.
+  const [params, setParams] = useSearchParams()
+  const ym = parseMonthParam(params.get('m')) ?? { year: t.year, month: t.month }
   const { year, month } = ym
+  const setYm = (next: { year: number; month: number }) => {
+    const isNow = next.year === t.year && next.month === t.month
+    setParams(isNow ? {} : { m: makeDate(next.year, next.month, 1).slice(0, 7) }, { replace: true })
+  }
 
   const first = makeDate(year, month, 1)
   const last = makeDate(year, month, daysInMonth(year, month))
@@ -87,11 +93,13 @@ export function CalendarPage() {
       db.workoutSessions.where('date').between(first, last, true, true).toArray(),
       db.profile.get('me'),
     ])
-    return { weeklySplit, plannedDays, trainingBlocks, dayTemplates, sessions, startDate: profile?.startDate }
+    return { year, month, weeklySplit, plannedDays, trainingBlocks, dayTemplates, sessions, startDate: profile?.startDate }
   }, [first, last])
 
   const view = useMemo(() => {
     if (!data) return null
+    // Mientras llega el mes nuevo, useLiveQuery conserva el anterior: se sigue pintando ese entero.
+    const { year, month } = data
     const plan = {
       weeklySplit: data.weeklySplit,
       plannedDays: data.plannedDays,
@@ -102,7 +110,7 @@ export function CalendarPage() {
       grid: buildMonthGrid(year, month, today, plan, data.dayTemplates, data.sessions, data.startDate),
       progress: monthProgress(year, month, today, plan, data.sessions, data.startDate),
     }
-  }, [data, year, month, today])
+  }, [data, today])
 
   const shift = (delta: number) => {
     const idx = year * 12 + (month - 1) + delta
@@ -129,7 +137,7 @@ export function CalendarPage() {
 
   const { grid, progress } = view
   const navBtn =
-    'flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-card text-lg'
+    'flex h-11 w-11 items-center justify-center rounded-xl border border-line bg-card text-lg'
 
   return (
     <div className="space-y-4">
@@ -137,7 +145,7 @@ export function CalendarPage() {
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="text-xs font-medium uppercase tracking-wide text-muted">
-              {monthName(year, month)}
+              {monthName(data.year, data.month)}
             </div>
             <div className="mt-1 text-lg font-semibold whitespace-nowrap">
               {progress.trained} de {progress.daysInMonth} días entrenados
@@ -159,7 +167,7 @@ export function CalendarPage() {
           type="button"
           onClick={() => setYm({ year: t.year, month: t.month })}
           disabled={isCurrent}
-          className="rounded-full border border-line px-4 py-1.5 text-sm text-muted disabled:opacity-40"
+          className="rounded-full border border-line min-h-11 px-4 text-sm text-muted disabled:opacity-40"
         >
           Volver a hoy
         </button>

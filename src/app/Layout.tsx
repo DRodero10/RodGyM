@@ -34,7 +34,7 @@ export function Layout() {
     <div className="mx-auto flex min-h-dvh w-full max-w-120 flex-col">
       {/* Fondo bajo la barra de estado translúcida de iOS */}
       <div aria-hidden className="tabbar fixed inset-x-0 top-0 z-10 h-[env(safe-area-inset-top)]" />
-      <main className="flex-1 pt-[calc(1rem+env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(6.5rem+env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))]">
+      <main className="min-w-0 flex-1 overflow-x-clip pt-[calc(1rem+env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(6.5rem+env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))]">
         <div ref={page} className="page">
           <Outlet />
         </div>

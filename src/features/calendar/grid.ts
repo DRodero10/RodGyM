@@ -75,3 +75,9 @@ export function buildMonthGrid(
   for (let i = 0; i < flat.length; i += 7) weeks.push(flat.slice(i, i + 7))
   return weeks
 }
+
+/** Mes de la URL ("2026-11"); undefined si falta o no es válido. */
+export function parseMonthParam(value: string | null): { year: number; month: number } | undefined {
+  const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(value ?? '')
+  return m ? { year: Number(m[1]), month: Number(m[2]) } : undefined
+}

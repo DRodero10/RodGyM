@@ -1,7 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { MUSCLE_GROUPS } from '../../data/catalog'
 import { db } from '../../data/db'
+import { MAX_NAME } from '../../data/routineFile'
 import { Card } from '../../ui/Card'
 import { useAction } from '../../ui/useAction'
 import { Button, TextInput } from './controls'
@@ -25,6 +26,16 @@ export function ExercisePicker({
   const [cGroup, setCGroup] = useState<string>(MUSCLE_GROUPS[0])
 
   const { busy, run } = useAction()
+  const root = useRef<HTMLDivElement>(null)
+  const search = useRef<HTMLInputElement>(null)
+  const loaded = exercises !== undefined
+
+  // En un día largo el selector se abre fuera de la vista. Se espera a tener la lista (su alto final).
+  useEffect(() => {
+    if (!loaded) return
+    root.current?.scrollIntoView({ block: 'start' })
+    search.current?.focus({ preventScroll: true })
+  }, [loaded])
 
   const nq = norm(q)
   const list = (exercises ?? [])
@@ -32,6 +43,7 @@ export function ExercisePicker({
     .sort((a, b) => a.name.localeCompare(b.name, 'es'))
 
   return (
+    <div ref={root} className="scroll-mt-[calc(1rem+env(safe-area-inset-top))]">
     <Card className="flex flex-col gap-3 border-accent">
       <div className="flex items-center justify-between">
         <h3 className="font-medium">Añadir ejercicio</h3>
@@ -39,9 +51,10 @@ export function ExercisePicker({
       </div>
       {custom ? (
         <div className="flex flex-col gap-2">
-          <TextInput placeholder="Nombre" value={cName} onChange={(e) => setCName(e.target.value)} />
+          <TextInput placeholder="Nombre" maxLength={MAX_NAME} value={cName} onChange={(e) => setCName(e.target.value)} />
           <TextInput
             placeholder="Variante (opcional)"
+            maxLength={MAX_NAME}
             value={cVariant}
             onChange={(e) => setCVariant(e.target.value)}
           />
@@ -81,6 +94,7 @@ export function ExercisePicker({
       ) : (
         <>
           <TextInput
+            ref={search}
             placeholder="Buscar ejercicio"
             aria-label="Buscar ejercicio"
             value={q}
@@ -106,7 +120,7 @@ export function ExercisePicker({
                 <button
                   type="button"
                   onClick={() => onPick(e.id)}
-                  className="flex min-h-12 w-full flex-col justify-center border-b border-line py-1 text-left"
+                  className="flex min-h-12 w-full min-w-0 flex-col justify-center border-b border-line py-1 text-left [overflow-wrap:anywhere]"
                 >
                   <span>
                     {e.name}
@@ -120,7 +134,7 @@ export function ExercisePicker({
           </ul>
           <Button
             onClick={() => {
-              setCName(q)
+              setCName(q.slice(0, MAX_NAME))
               setCustom(true)
             }}
           >
@@ -129,5 +143,6 @@ export function ExercisePicker({
         </>
       )}
     </Card>
+    </div>
   )
 }

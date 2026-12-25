@@ -1,11 +1,19 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { db } from '../../data/db'
+import { MAX_NAME } from '../../data/routineFile'
 import { Card } from '../../ui/Card'
 import { Loading } from '../../ui/Loading'
 import { useAction } from '../../ui/useAction'
 import { Button, TextInput } from './controls'
-import { createDayTemplate, deleteDayTemplate, listDayTemplates, moveDayTemplate } from './routineData'
+import {
+  DUPLICATE_DAY,
+  createDayTemplate,
+  deleteDayTemplate,
+  isDayNameTaken,
+  listDayTemplates,
+  moveDayTemplate,
+} from './routineData'
 
 export function DayList({ onOpen }: { onOpen: (id: string) => void }) {
   const templates = useLiveQuery(() => listDayTemplates(db), [])
@@ -20,13 +28,14 @@ export function DayList({ onOpen }: { onOpen: (id: string) => void }) {
   const { busy, run } = useAction()
 
   if (!templates) return <Loading />
+  const duplicate = name.trim() !== '' && isDayNameTaken(templates, name.trim())
   const move = (id: string, dir: -1 | 1) => run(() => moveDayTemplate(db, id, dir), 'No se pudo mover')
 
   return (
     <div className="flex flex-col gap-3">
       {templates.map((t, i) => (
         <Card key={t.id} className="flex flex-col gap-3">
-          <button type="button" className="flex min-h-11 flex-col text-left" onClick={() => onOpen(t.id)}>
+          <button type="button" className="flex min-h-11 min-w-0 flex-col text-left [overflow-wrap:anywhere]" onClick={() => onOpen(t.id)}>
             <span className="text-lg font-medium">{t.name}</span>
             <span className="text-sm text-muted">
               {counts?.[t.id] ?? 0} ejercicios{t.hasCardio ? ' · lleva cardio' : ''}
@@ -78,6 +87,7 @@ export function DayList({ onOpen }: { onOpen: (id: string) => void }) {
         className="flex gap-2"
         onSubmit={(e) => {
           e.preventDefault()
+          if (duplicate) return
           void run(async () => {
             const t = await createDayTemplate(db, name)
             setName('')
@@ -90,11 +100,18 @@ export function DayList({ onOpen }: { onOpen: (id: string) => void }) {
           onChange={(e) => setName(e.target.value)}
           placeholder="Nuevo tipo de día"
           aria-label="Nombre del nuevo tipo de día"
+          aria-invalid={duplicate}
+          maxLength={MAX_NAME}
         />
-        <Button kind="primary" disabled={busy} onClick={(e) => e.currentTarget.form?.requestSubmit()}>
+        <Button kind="primary" disabled={busy || duplicate} onClick={(e) => e.currentTarget.form?.requestSubmit()}>
           Crear
         </Button>
       </form>
+      {duplicate && (
+        <p role="alert" className="text-sm text-danger">
+          {DUPLICATE_DAY}.
+        </p>
+      )}
     </div>
   )
 }
