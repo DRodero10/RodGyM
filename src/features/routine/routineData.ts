@@ -145,7 +145,7 @@ export async function moveTemplateExercise(db: RodGymDB, id: string, dir: -1 | 1
 export async function updateTemplateExercise(
   db: RodGymDB,
   id: string,
-  patch: Partial<Pick<TemplateExercise, 'sets' | 'repsMin' | 'repsMax' | 'rirTarget' | 'restSeconds'>>,
+  patch: Partial<Pick<TemplateExercise, 'sets' | 'repsMin' | 'repsMax' | 'rirTarget' | 'restSeconds' | 'note'>>,
 ): Promise<void> {
   await db.templateExercises.update(id, patch)
 }

@@ -60,6 +60,8 @@ export interface TemplateExercise {
   repsMax: number
   rirTarget?: number
   restSeconds?: number
+  /** Nota libre del ejercicio en esta plantilla. */
+  note?: string
 }
 
 /** Qué plantilla toca cada día de la semana. dayTemplateId null = descanso. */

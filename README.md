@@ -1,5 +1,7 @@
 # RodGyM
 
+👉 **Pruébala aquí: <https://drodero10.github.io/RodGyM/>**
+
 App web (mobile-first) para:
 
 - **Controlar los días que vas al gimnasio**: calendario mensual con lo planificado frente a lo hecho.
@@ -10,6 +12,11 @@ Se publica con **GitHub Pages** y **tus datos se guardan solo en tu dispositivo*
 
 > Estado: **Fases 0–3 hechas** (base, rutina manual, calendario y registro del día). Pendiente: planificador automático, progreso y copias de seguridad.
 > El plan completo está en [`docs/PLAN.md`](docs/PLAN.md).
+
+## Pasar tu rutina con una IA
+
+¿Tienes tu rutina en unas notas, una foto o un PDF? Pídele a una IA (ChatGPT, Claude, Gemini…) que la convierta al formato de RodGyM y pásala a la app con **Rutina → Importar rutina**.
+Guía y prompt listo para copiar: [`docs/IMPORTAR-RUTINA.md`](docs/IMPORTAR-RUTINA.md). Rutinas de ejemplo para importar: [`rutinas/`](rutinas/).
 
 ## Desarrollo
 

@@ -81,6 +81,7 @@ export function ExerciseCard({ te, exercise, date, dayTemplateId, logs, history 
         </span>
         <span className="shrink-0 text-right text-sm font-bold text-accent">{targetText(te, lastWeight, unit)}</span>
       </button>
+      {te.note && <p className="mt-1 text-xs text-muted">{te.note}</p>}
       <ProgressBar className="mt-2" value={(done / te.sets) * 100} label={`${done} de ${te.sets} series`} />
 
       {open && (

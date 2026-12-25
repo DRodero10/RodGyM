@@ -5,7 +5,7 @@ import { Card } from '../../ui/Card'
 import { Button } from './controls'
 import { createDayTemplate } from './routineData'
 
-export function FirstUse({ onCreated }: { onCreated: (id: string) => void }) {
+export function FirstUse({ onCreated, onImport }: { onCreated: (id: string) => void; onImport: () => void }) {
   const [busy, setBusy] = useState(false)
   return (
     <div className="flex flex-col gap-4">
@@ -32,6 +32,13 @@ export function FirstUse({ onCreated }: { onCreated: (id: string) => void }) {
         <h2 className="font-medium">Generar con el planificador</h2>
         <p className="text-sm text-muted">Un cuestionario corto crea la rutina por ti.</p>
         <Button disabled>Próximamente</Button>
+      </Card>
+      <Card className="flex flex-col gap-3">
+        <h2 className="font-medium">Importar rutina desde archivo</h2>
+        <p className="text-sm text-muted">Un archivo .json con tu rutina, por ejemplo generado por una IA a partir de tus notas.</p>
+        <Button disabled={busy} onClick={onImport}>
+          Importar rutina desde archivo
+        </Button>
       </Card>
       <Card className="flex flex-col gap-3">
         <h2 className="font-medium">Cargar rutina de ejemplo</h2>

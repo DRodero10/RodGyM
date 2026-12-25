@@ -116,6 +116,18 @@ export function DayEditor({ id, onBack }: { id: string; onBack: () => void }) {
                     </Button>
                   </div>
                 </div>
+                <label className="flex flex-col gap-1 text-xs text-muted">
+                  Nota
+                  <TextInput
+                    key={r.note ?? ''}
+                    defaultValue={r.note ?? ''}
+                    placeholder="Opcional"
+                    onBlur={(e) => {
+                      const v = e.currentTarget.value.trim()
+                      if (v !== (r.note ?? '')) void updateTemplateExercise(db, r.id, { note: v || undefined })
+                    }}
+                  />
+                </label>
               </Card>
             )
           })}

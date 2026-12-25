@@ -5,7 +5,10 @@ import { db } from '../../data/db'
 import { BlockEditor } from './BlockEditor'
 import { DayEditor } from './DayEditor'
 import { DayList } from './DayList'
+import { exportRoutineJson } from '../../data/routineFile'
+import { Button } from './controls'
 import { FirstUse } from './FirstUse'
+import { ImportRoutine } from './ImportRoutine'
 import { SplitEditor } from './SplitEditor'
 
 type Tab = 'dias' | 'split' | 'bloque'
@@ -18,6 +21,8 @@ const TABS: [Tab, string][] = [
 export function RoutinePage() {
   const [tab, setTab] = useState<Tab>('dias')
   const [editing, setEditing] = useState<string | null>(null)
+  const [importing, setImporting] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
   const count = useLiveQuery(() => db.dayTemplates.count(), [])
 
   useEffect(() => {
@@ -25,12 +30,50 @@ export function RoutinePage() {
   }, [])
 
   if (count === undefined) return null
-  if (count === 0 && !editing) return <FirstUse onCreated={setEditing} />
+  if (importing)
+    return (
+      <ImportRoutine
+        hasRoutine={count > 0}
+        onBack={() => setImporting(false)}
+        onDone={(msg) => {
+          setNotice(msg)
+          setImporting(false)
+          setTab('dias')
+        }}
+      />
+    )
+  if (count === 0 && !editing) return <FirstUse onCreated={setEditing} onImport={() => setImporting(true)} />
   if (editing) return <DayEditor id={editing} onBack={() => setEditing(null)} />
 
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">Rutina</h1>
+      {notice && (
+        <p role="status" className="rounded-xl border border-accent p-3 text-sm">
+          {notice}
+        </p>
+      )}
+      <div className="flex gap-2">
+        <Button className="flex-1" onClick={() => { setNotice(null); setImporting(true) }}>
+          Importar rutina
+        </Button>
+        <Button
+          className="flex-1"
+          onClick={async () => {
+            const json = await exportRoutineJson(db)
+            const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }))
+            const a = document.createElement('a')
+            a.href = url
+            a.download = 'rodgym-rutina.json'
+            document.body.appendChild(a)
+            a.click()
+            a.remove()
+            URL.revokeObjectURL(url)
+          }}
+        >
+          Exportar mi rutina
+        </Button>
+      </div>
       <div role="tablist" className="grid grid-cols-3 gap-1 rounded-xl border border-line p-1">
         {TABS.map(([k, label]) => (
           <button

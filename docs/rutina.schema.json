@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://drodero10.github.io/RodGyM/rutina.schema.json",
+  "title": "Rutina RodGyM (formato rodgym-rutina v1)",
+  "description": "Formato para importar una rutina de entrenamiento en RodGyM.",
+  "type": "object",
+  "required": ["formato", "version", "dias"],
+  "additionalProperties": true,
+  "properties": {
+    "formato": { "const": "rodgym-rutina", "description": "Identificador del formato. Siempre \"rodgym-rutina\"." },
+    "version": { "const": 1, "description": "Versión del formato. Siempre 1." },
+    "nombre": { "type": "string", "description": "Nombre de la rutina (opcional), por ejemplo \"Rutina 4x10\"." },
+    "dias": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Días de entrenamiento de la rutina (Día 1, Pecho y Pierna, etc.). Al menos uno.",
+      "items": { "$ref": "#/$defs/dia" }
+    },
+    "semana": {
+      "type": "object",
+      "description": "Opcional. Qué día de la rutina toca cada día de la semana. Pon el nombre exacto de un día de \"dias\" o null para descanso. Inclúyelo solo si sabes qué días entrena la persona.",
+      "additionalProperties": false,
+      "properties": {
+        "lunes": { "$ref": "#/$defs/diaSemana" },
+        "martes": { "$ref": "#/$defs/diaSemana" },
+        "miercoles": { "$ref": "#/$defs/diaSemana" },
+        "jueves": { "$ref": "#/$defs/diaSemana" },
+        "viernes": { "$ref": "#/$defs/diaSemana" },
+        "sabado": { "$ref": "#/$defs/diaSemana" },
+        "domingo": { "$ref": "#/$defs/diaSemana" }
+      }
+    }
+  },
+  "$defs": {
+    "diaSemana": {
+      "type": ["string", "null"],
+      "description": "Nombre exacto de un día de \"dias\", o null si es descanso."
+    },
+    "dia": {
+      "type": "object",
+      "required": ["nombre", "ejercicios"],
+      "properties": {
+        "nombre": { "type": "string", "minLength": 1, "description": "Nombre del día, por ejemplo \"Pecho y Pierna\"." },
+        "cardio": { "type": "boolean", "default": false, "description": "true si es un día de cardio. Por defecto false." },
+        "ejercicios": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Ejercicios del día, en orden. Al menos uno.",
+          "items": { "$ref": "#/$defs/ejercicio" }
+        }
+      }
+    },
+    "ejercicio": {
+      "type": "object",
+      "required": ["nombre"],
+      "properties": {
+        "nombre": { "type": "string", "minLength": 1, "description": "Nombre del ejercicio en español, por ejemplo \"Press banca\". La app lo empareja con su catálogo; si no lo encuentra, lo crea como ejercicio propio." },
+        "variante": { "type": "string", "description": "Variante o material, por ejemplo \"Barra\", \"Mancuerna\", \"Polea\", \"Máquina\"." },
+        "grupo": {
+          "enum": ["Pecho", "Espalda", "Hombro", "Bíceps", "Tríceps", "Cuádriceps", "Femoral", "Glúteo", "Gemelo", "Abdomen", "Cardio"],
+          "description": "Grupo muscular. Si no coincide con la lista, la app usa el del catálogo."
+        },
+        "series": { "type": "integer", "minimum": 1, "maximum": 20, "default": 3, "description": "Número de series (1–20). Por defecto 3." },
+        "repsMin": { "type": "integer", "minimum": 1, "maximum": 100, "default": 8, "description": "Repeticiones (o segundos) mínimas (1–100). Por defecto 8." },
+        "repsMax": { "type": "integer", "minimum": 1, "maximum": 100, "default": 12, "description": "Repeticiones (o segundos) máximas (1–100). Por defecto 12. Si solo das una de las dos, la otra se iguala." },
+        "rir": { "type": "integer", "minimum": 0, "maximum": 10, "default": 2, "description": "Repeticiones en reserva (0–10). Por defecto 2." },
+        "descansoSeg": { "type": "integer", "minimum": 0, "maximum": 900, "default": 90, "description": "Descanso entre series en segundos (0–900). Por defecto 90." },
+        "unidad": { "enum": ["reps", "segundos"], "default": "reps", "description": "\"reps\" (por defecto) o \"segundos\" para isométricos como la plancha." },
+        "nota": { "type": "string", "description": "Nota libre, por ejemplo una alternativa (\"o con mancuerna\")." }
+      }
+    }
+  }
+}
