@@ -64,6 +64,44 @@ describe('sessionRepo', () => {
     expect((await getSession('2026-12-09', db))!.status).toBe('skipped')
   })
 
+  it('saveSet doble a la vez no duplica; deleteSet borra también duplicados', async () => {
+    const input = { ...base, date: '2026-12-09', setNumber: 1 }
+    const [a, b] = await Promise.all([saveSet(input, db), saveSet(input, db)])
+    expect(a.id).toBe(b.id)
+    expect(await db.setLogs.count()).toBe(1)
+    await db.setLogs.add({ ...a, id: 'dup' })
+    await saveSet({ ...input, setNumber: 2 }, db)
+    await deleteSet(a.id, db)
+    expect((await db.setLogs.toArray()).map((l) => l.setNumber)).toEqual([2])
+  })
+
+  it('deleteSet borra la sesión que se queda vacía, salvo con cardio o estado manual', async () => {
+    const one = () => saveSet({ ...base, date: '2026-12-09', setNumber: 1 }, db)
+    await deleteSet((await one()).id, db)
+    expect(await db.workoutSessions.count()).toBe(0)
+    const l = await one()
+    await saveCardio('2026-12-09', 't1', { minutes: 10 }, db)
+    await deleteSet(l.id, db)
+    expect(await db.workoutSessions.count()).toBe(1)
+    await setSessionStatus('2026-12-09', 't1', 'done', db)
+    await saveCardio('2026-12-09', 't1', {}, db)
+    await deleteSet((await one()).id, db)
+    expect((await getSession('2026-12-09', db))!.status).toBe('done')
+  })
+
+  it('deleteSet es atómico: si falla el recálculo, la serie no se borra', async () => {
+    const l = await saveSet({ ...base, date: '2026-12-09', setNumber: 1 }, db)
+    await saveSet({ ...base, date: '2026-12-09', setNumber: 2 }, db)
+    await saveSet({ ...base, exerciseId: 'e2', date: '2026-12-09', setNumber: 1 }, db)
+    const boom = () => {
+      throw new Error('boom')
+    }
+    db.workoutSessions.hook('updating', boom)
+    await expect(deleteSet(l.id, db)).rejects.toThrow()
+    db.workoutSessions.hook('updating').unsubscribe(boom)
+    expect(await db.setLogs.count()).toBe(3)
+  })
+
   it('lastWeightFor usa la sesión anterior, no la actual ni futuras', async () => {
     expect(await lastWeightFor('e1', '2026-12-09', db)).toBeNull()
     await saveSet({ ...base, date: '2026-12-02', setNumber: 1, weightKg: 55 }, db)

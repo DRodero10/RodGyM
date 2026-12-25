@@ -20,7 +20,7 @@ interface ChipProps extends HTMLAttributes<HTMLSpanElement> {
 export function Chip({ variant, className = '', ...props }: ChipProps) {
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${variants[variant]} ${className}`}
+      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors duration-300 ${variants[variant]} ${className}`}
       {...props}
     />
   )

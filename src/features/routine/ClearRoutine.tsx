@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { db } from '../../data/db'
 import { Card } from '../../ui/Card'
+import { useAction } from '../../ui/useAction'
 import { Button } from './controls'
 import { clearRoutine } from './routineData'
 
@@ -12,8 +13,7 @@ interface Props {
 
 export function ClearRoutine({ onExport, onCancel, onCleared }: Props) {
   const [history, setHistory] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { busy, run } = useAction()
 
   return (
     <Card className="flex flex-col gap-3 border-danger!" role="alertdialog" aria-labelledby="clear-title">
@@ -33,8 +33,7 @@ export function ClearRoutine({ onExport, onCancel, onCleared }: Props) {
         />
         Borrar también mi historial de entrenos
       </label>
-      {error && <p className="text-sm text-danger">{error}</p>}
-      <Button disabled={busy} onClick={() => void onExport()}>
+      <Button disabled={busy} onClick={() => void run(onExport, 'No se pudo exportar')}>
         Exportar antes de borrar
       </Button>
       <div className="flex gap-2">
@@ -45,16 +44,12 @@ export function ClearRoutine({ onExport, onCancel, onCleared }: Props) {
           kind="dangerSolid"
           className="flex-1"
           disabled={busy}
-          onClick={async () => {
-            setBusy(true)
-            try {
+          onClick={() =>
+            run(async () => {
               await clearRoutine(db, { history })
               onCleared()
-            } catch (e) {
-              setError(`No se pudo borrar: ${(e as Error).message}`)
-              setBusy(false)
-            }
-          }}
+            }, 'No se pudo borrar')
+          }
         >
           Sí, borrar
         </Button>

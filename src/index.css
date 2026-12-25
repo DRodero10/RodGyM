@@ -1,27 +1,324 @@
 @import "tailwindcss";
+/* Fuente autoalojada (variable 200-800): sin peticiones a terceros. */
+@import "@fontsource-variable/plus-jakarta-sans";
 
 @theme {
   --color-bg: #0e120f;
   --color-card: #161c17;
-  --color-line: #263028;
+  --color-line: #252e27;
   --color-fg: #e8ede6;
-  --color-muted: #8a9689;
+  --color-muted: #94a093;
   --color-accent: #c6f432;
   --color-accent-fg: #0e120f;
   --color-moderate: #2a3a26;
   --color-danger: #e5645a;
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: "Plus Jakarta Sans Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  /* Radios: celdas 10, controles 14, tarjetas 20 */
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1.25rem;
+  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.03), 0 8px 24px -12px rgb(0 0 0 / 0.55);
+
+  --ease-app: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-fade-in: fade-in 0.25s ease-out backwards;
+  --animate-slide-up: slide-up 0.4s var(--ease-app) backwards;
+  --animate-pop: pop 0.3s var(--ease-app);
+  --animate-shimmer: shimmer 1.4s linear infinite;
 }
 
-html,
-body,
-#root {
-  min-height: 100%;
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+@keyframes slide-up {
+  from { opacity: 0; translate: 0 12px; }
+}
+@keyframes pop {
+  0% { scale: 0.92; }
+  60% { scale: 1.04; }
+  100% { scale: 1; }
+}
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+@keyframes fill-in {
+  from { scale: 0 1; }
 }
 
-body {
-  background-color: var(--color-bg);
-  color: var(--color-fg);
-  font-family: var(--font-sans);
-  -webkit-tap-highlight-color: transparent;
+/* Cifras de ancho fijo para pesos, reps y porcentajes. */
+@utility num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Texto con brillo para estados de carga: <div className="text-shimmer">Cargando…</div> */
+@utility text-shimmer {
+  background-image: linear-gradient(90deg, var(--color-muted) 35%, var(--color-fg) 50%, var(--color-muted) 65%);
+  background-size: 200% 100%;
+  background-clip: text;
+  color: transparent;
+  animation: var(--animate-shimmer);
+}
+
+@layer base {
+  html {
+    min-height: 100%;
+    background-color: var(--color-bg);
+    color-scheme: dark;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html,
+  body {
+    overscroll-behavior-y: none;
+  }
+
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  body {
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Resplandor verde arriba (capa fija: background-attachment falla en iOS). */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(120% 55% at 85% -5%, rgb(198 244 50 / 0.13), transparent 70%),
+      radial-gradient(90% 40% at 0% 0%, rgb(90 160 80 / 0.09), transparent 70%);
+  }
+
+  button,
+  a,
+  select,
+  input,
+  label,
+  summary {
+    touch-action: manipulation;
+  }
+
+  button,
+  nav,
+  summary,
+  [role="tab"] {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  button,
+  a,
+  select {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: default;
+  }
+
+  button,
+  main a {
+    transition-property: scale, background-color, border-color, color, opacity, box-shadow;
+    transition-duration: 0.14s;
+    transition-timing-function: var(--ease-app);
+  }
+
+  button:active:not(:disabled),
+  main a:active {
+    scale: 0.97;
+  }
+
+  input,
+  select,
+  textarea {
+    transition: border-color 0.15s ease-out, box-shadow 0.15s ease-out;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  /* Los campos con outline-none siguen mostrando el foco. */
+  input:not([type="checkbox"]):focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 3px rgb(198 244 50 / 0.2);
+  }
+
+  input[type="checkbox"] {
+    accent-color: var(--color-accent);
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-muted);
+  }
+
+  input[type="number"] {
+    appearance: textfield;
+  }
+
+  input[type="number"]::-webkit-inner-spin-button {
+    display: none;
+  }
+
+  input[type="file"]::file-selector-button {
+    margin-right: 0.75rem;
+    min-height: 2.75rem;
+    padding: 0 1rem;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-xl);
+    background: var(--color-bg);
+    color: var(--color-fg);
+    font: inherit;
+  }
+}
+
+/* Sin capa: deben ganar a las utilidades que usan las pantallas. */
+h1,
+h2 {
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+h1 {
+  font-weight: 800;
+}
+
+h2 {
+  font-weight: 700;
+}
+
+h1.text-2xl {
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+
+select {
+  appearance: none;
+  padding-right: 2.5rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2394a093' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+}
+
+/* iOS hace zoom al enfocar campos de menos de 16px. */
+@media (pointer: coarse) {
+  input:not(.text-xl),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* Control segmentado y selecciones */
+[role="tablist"] {
+  background-color: var(--color-card);
+}
+
+[role="tab"][aria-selected="true"],
+button[aria-pressed="true"] {
+  animation: var(--animate-pop);
+}
+
+/* Celdas de rejillas de 7 días: pulsación más marcada */
+.grid-cols-7 > button:active:not(:disabled) {
+  scale: 0.92;
+}
+
+/* Placeholders de los campos grandes (p. ej. "12–15") caben enteros. */
+input.text-xl::placeholder {
+  font-size: 0.875rem;
+}
+
+/* Calendario a 390px: nombres como "Espalda" sin recortar. */
+.grid-cols-7 {
+  column-gap: 0.25rem;
+}
+
+.grid-cols-7 > button[aria-label] {
+  padding-inline: 2px;
+  letter-spacing: -0.02em;
+}
+
+@layer components {
+  /* Entrada escalonada de los hijos. `backwards` evita dejar transformaciones tras animar. */
+  .stagger > *,
+  .page > * > * {
+    animation: var(--animate-slide-up);
+  }
+
+  .stagger > :nth-child(2),
+  .page > * > :nth-child(2) { animation-delay: 45ms; }
+  .stagger > :nth-child(3),
+  .page > * > :nth-child(3) { animation-delay: 90ms; }
+  .stagger > :nth-child(4),
+  .page > * > :nth-child(4) { animation-delay: 135ms; }
+  .stagger > :nth-child(5),
+  .page > * > :nth-child(5) { animation-delay: 180ms; }
+  .stagger > :nth-child(6),
+  .page > * > :nth-child(6) { animation-delay: 225ms; }
+  .stagger > :nth-child(n + 7),
+  .page > * > :nth-child(n + 7) { animation-delay: 270ms; }
+
+  .progress-fill {
+    transform-origin: left;
+    animation: fill-in 0.8s var(--ease-app) 0.15s backwards;
+    transition: width 0.5s var(--ease-app);
+  }
+
+  .tabbar {
+    background-color: rgb(14 18 15 / 0.86);
+    -webkit-backdrop-filter: blur(18px) saturate(1.5);
+    backdrop-filter: blur(18px) saturate(1.5);
+  }
+
+  .tabbar-pill {
+    transition: translate 0.38s var(--ease-app);
+  }
+
+  .tabbar a svg {
+    transition: scale 0.14s var(--ease-app), color 0.2s;
+  }
+
+  .tabbar a:active svg {
+    scale: 0.85;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+
+  button:active,
+  main a:active,
+  .tabbar a:active svg {
+    scale: 1 !important;
+  }
 }

@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import type { Exercise, SetLog, TemplateExercise, DateStr } from '../../data/types'
 import { epley1RM } from '../../lib/calc'
+import { runSafe } from '../../lib/runSafe'
 import { ProgressBar } from '../../ui/ProgressBar'
+import { useAction } from '../../ui/useAction'
 import { fmtNum, parseNum, repsLabel, targetText } from './dayLogic'
 import { deleteSet, saveSet, type ExerciseHistory } from './sessionRepo'
 
@@ -18,7 +20,7 @@ const inputCls =
   'w-full rounded-xl border border-line bg-bg px-1 py-3 text-center text-xl font-semibold text-fg outline-none focus:border-accent'
 
 function SetRow({
-  n, log, prefill, onSave, onDelete, repsHint, seconds,
+  n, log, prefill, onSave, onDelete, canDelete, repsHint, seconds,
 }: {
   seconds: boolean
   n: number
@@ -27,9 +29,19 @@ function SetRow({
   repsHint: string
   onSave: (w: number, r: number) => void
   onDelete: () => void
+  canDelete: boolean
 }) {
-  const [w, setW] = useState(fmtNum(log?.weightKg ?? prefill?.weightKg ?? 0).replace(/^0$/, ''))
-  const [r, setR] = useState(String(log?.reps ?? prefill?.reps ?? '') )
+  const weightText = () => fmtNum(log?.weightKg ?? prefill?.weightKg ?? 0).replace(/^0$/, '')
+  const repsText = () => String(log?.reps ?? prefill?.reps ?? '')
+  const [w, setW] = useState(weightText)
+  const [r, setR] = useState(repsText)
+  // Si la serie guardada aparece o desaparece (p. ej. al borrarla), los campos se ponen al día.
+  const [logId, setLogId] = useState(log?.id)
+  if (log?.id !== logId) {
+    setLogId(log?.id)
+    setW(weightText())
+    setR(repsText())
+  }
   const wn = parseNum(w)
   const rn = parseNum(r)
   const step = (d: number) => setW(fmtNum(Math.max(0, (wn ?? 0) + d)))
@@ -54,7 +66,7 @@ function SetRow({
       >
         ✓
       </button>
-      <button type="button" aria-label={`Borrar serie ${n}`} onClick={onDelete} className="h-12 w-7 shrink-0 text-muted">✕</button>
+      <button type="button" aria-label={`Borrar serie ${n}`} disabled={!canDelete} onClick={onDelete} className="h-12 w-7 shrink-0 text-muted disabled:opacity-30">✕</button>
     </div>
   )
 }
@@ -68,9 +80,10 @@ export function ExerciseCard({ te, exercise, date, dayTemplateId, logs, history 
   const lastWeight = history?.lastSets.length ? Math.max(...history.lastSets.map((s) => s.weightKg)) : null
   const marks = history?.marks
   const unit = exercise.unit ?? 'reps'
+  const { busy, run } = useAction()
 
   const save = (setNumber: number, weightKg: number, reps: number) =>
-    saveSet({ date, dayTemplateId, exerciseId: exercise.id, setNumber, weightKg, reps })
+    runSafe(() => saveSet({ date, dayTemplateId, exerciseId: exercise.id, setNumber, weightKg, reps }), 'No se pudo guardar')
 
   return (
     <div className="py-3">
@@ -104,10 +117,13 @@ export function ExerciseCard({ te, exercise, date, dayTemplateId, logs, history 
                 repsHint={unit === 'seconds' ? 's' : repsLabel(te)}
                 seconds={unit === 'seconds'}
                 onSave={(w, r) => save(n, w, r)}
-                onDelete={async () => {
-                  if (log) await deleteSet(log.id)
-                  if (n === rows && rows > te.sets) setExtra(Math.max(0, extra - 1))
-                }}
+                canDelete={!busy && (!!log || (n === rows && rows > te.sets))}
+                onDelete={() =>
+                  run(async () => {
+                    if (log) await deleteSet(log.id)
+                    if (n === rows && rows > te.sets) setExtra((x) => Math.max(0, x - 1))
+                  }, 'No se pudo borrar')
+                }
               />
             )
           })}

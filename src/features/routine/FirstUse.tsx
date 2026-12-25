@@ -1,12 +1,12 @@
-import { useState } from 'react'
 import { db } from '../../data/db'
 import { loadExampleRoutine } from '../../data/seed'
 import { Card } from '../../ui/Card'
+import { useAction } from '../../ui/useAction'
 import { Button } from './controls'
 import { createDayTemplate } from './routineData'
 
 export function FirstUse({ onCreated, onImport }: { onCreated: (id: string) => void; onImport: () => void }) {
-  const [busy, setBusy] = useState(false)
+  const { busy, run } = useAction()
   return (
     <div className="flex flex-col gap-4">
       <div>
@@ -19,11 +19,12 @@ export function FirstUse({ onCreated, onImport }: { onCreated: (id: string) => v
         <Button
           kind="primary"
           disabled={busy}
-          onClick={async () => {
-            setBusy(true)
-            const t = await createDayTemplate(db, 'Mi primer día')
-            onCreated(t.id)
-          }}
+          onClick={() =>
+            run(async () => {
+              const t = await createDayTemplate(db, 'Mi primer día')
+              onCreated(t.id)
+            }, 'No se pudo crear')
+          }
         >
           Crear mi rutina a mano
         </Button>
@@ -47,10 +48,7 @@ export function FirstUse({ onCreated, onImport }: { onCreated: (id: string) => v
         </p>
         <Button
           disabled={busy}
-          onClick={async () => {
-            setBusy(true)
-            await loadExampleRoutine(db)
-          }}
+          onClick={() => run(() => loadExampleRoutine(db), 'No se pudo cargar el ejemplo')}
         >
           Cargar rutina de ejemplo
         </Button>

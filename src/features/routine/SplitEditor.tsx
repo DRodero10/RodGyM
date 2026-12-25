@@ -1,6 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../data/db'
+import { runSafe } from '../../lib/runSafe'
 import { Card } from '../../ui/Card'
+import { Loading } from '../../ui/Loading'
 import { WEEKDAYS, listDayTemplates, WEEKDAY_LETTERS, setSplitDay } from './routineData'
 
 const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
@@ -8,7 +10,7 @@ const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', '
 export function SplitEditor() {
   const templates = useLiveQuery(() => listDayTemplates(db), [])
   const split = useLiveQuery(() => db.weeklySplit.toArray(), [])
-  if (!templates || !split) return null
+  if (!templates || !split) return <Loading />
   return (
     <Card className="flex flex-col gap-2">
       {WEEKDAYS.map((w) => {
@@ -25,7 +27,10 @@ export function SplitEditor() {
             <select
               aria-label={DIAS[w - 1]}
               value={value}
-              onChange={(e) => void setSplitDay(db, w, e.target.value || null)}
+              onChange={(e) => {
+                const id = e.target.value || null
+                void runSafe(() => setSplitDay(db, w, id), 'No se pudo guardar')
+              }}
               className="min-h-11 flex-1 rounded-xl border border-line bg-bg px-3"
             >
               <option value="">Descanso</option>

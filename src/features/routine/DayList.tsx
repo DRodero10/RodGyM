@@ -2,6 +2,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { db } from '../../data/db'
 import { Card } from '../../ui/Card'
+import { Loading } from '../../ui/Loading'
+import { useAction } from '../../ui/useAction'
 import { Button, TextInput } from './controls'
 import { createDayTemplate, deleteDayTemplate, listDayTemplates, moveDayTemplate } from './routineData'
 
@@ -15,10 +17,14 @@ export function DayList({ onOpen }: { onOpen: (id: string) => void }) {
   }, [])
   const [name, setName] = useState('')
   const [confirmId, setConfirmId] = useState<string | null>(null)
+  const { busy, run } = useAction()
+
+  if (!templates) return <Loading />
+  const move = (id: string, dir: -1 | 1) => run(() => moveDayTemplate(db, id, dir), 'No se pudo mover')
 
   return (
     <div className="flex flex-col gap-3">
-      {templates?.map((t, i) => (
+      {templates.map((t, i) => (
         <Card key={t.id} className="flex flex-col gap-3">
           <button type="button" className="flex min-h-11 flex-col text-left" onClick={() => onOpen(t.id)}>
             <span className="text-lg font-medium">{t.name}</span>
@@ -38,10 +44,13 @@ export function DayList({ onOpen }: { onOpen: (id: string) => void }) {
                 <Button
                   kind="danger"
                   className="flex-1"
-                  onClick={async () => {
-                    await deleteDayTemplate(db, t.id)
-                    setConfirmId(null)
-                  }}
+                  disabled={busy}
+                  onClick={() =>
+                    run(async () => {
+                      await deleteDayTemplate(db, t.id)
+                      setConfirmId(null)
+                    }, 'No se pudo borrar')
+                  }
                 >
                   Borrar
                 </Button>
@@ -52,10 +61,10 @@ export function DayList({ onOpen }: { onOpen: (id: string) => void }) {
               <Button className="flex-1" onClick={() => onOpen(t.id)}>
                 Editar
               </Button>
-              <Button aria-label="Subir" disabled={i === 0} className="w-11 px-0" onClick={() => moveDayTemplate(db, t.id, -1)}>
+              <Button aria-label="Subir" disabled={i === 0} className="w-11 px-0" onClick={() => move(t.id, -1)}>
                 ↑
               </Button>
-              <Button aria-label="Bajar" disabled={i === templates.length - 1} className="w-11 px-0" onClick={() => moveDayTemplate(db, t.id, 1)}>
+              <Button aria-label="Bajar" disabled={i === templates.length - 1} className="w-11 px-0" onClick={() => move(t.id, 1)}>
                 ↓
               </Button>
               <Button kind="danger" onClick={() => setConfirmId(t.id)}>
@@ -67,11 +76,13 @@ export function DayList({ onOpen }: { onOpen: (id: string) => void }) {
       ))}
       <form
         className="flex gap-2"
-        onSubmit={async (e) => {
+        onSubmit={(e) => {
           e.preventDefault()
-          const t = await createDayTemplate(db, name)
-          setName('')
-          onOpen(t.id)
+          void run(async () => {
+            const t = await createDayTemplate(db, name)
+            setName('')
+            onOpen(t.id)
+          }, 'No se pudo crear')
         }}
       >
         <TextInput
@@ -80,7 +91,7 @@ export function DayList({ onOpen }: { onOpen: (id: string) => void }) {
           placeholder="Nuevo tipo de día"
           aria-label="Nombre del nuevo tipo de día"
         />
-        <Button kind="primary" onClick={(e) => e.currentTarget.form?.requestSubmit()}>
+        <Button kind="primary" disabled={busy} onClick={(e) => e.currentTarget.form?.requestSubmit()}>
           Crear
         </Button>
       </form>

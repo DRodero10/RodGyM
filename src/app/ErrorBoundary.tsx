@@ -15,12 +15,12 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
   render() {
     const { error } = this.state
     if (!error) return this.props.children
-    const btn = 'min-h-11 rounded-xl px-4 text-sm font-medium'
+    const btn = 'min-h-12 rounded-xl px-4 text-sm font-bold'
     return (
-      <div role="alert" className="mx-auto flex max-w-120 flex-col gap-4 p-4">
-        <h1 className="text-2xl font-semibold">Algo ha fallado</h1>
+      <div role="alert" className="stagger mx-auto flex max-w-120 flex-col gap-4 px-4 pt-[calc(2rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))]">
+        <h1 className="text-2xl">Algo ha fallado</h1>
         <p className="text-sm text-muted">La app ha encontrado un error. Tus datos siguen guardados en este dispositivo.</p>
-        <pre className="overflow-x-auto rounded-xl border border-line bg-card p-3 text-xs whitespace-pre-wrap">{error.message}</pre>
+        <pre className="overflow-x-auto rounded-2xl border border-line bg-card p-4 text-xs shadow-card whitespace-pre-wrap">{error.message}</pre>
         <button
           type="button"
           className={`${btn} bg-accent text-accent-fg`}

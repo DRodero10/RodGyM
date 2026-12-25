@@ -7,6 +7,7 @@ import {
   type PreviewDay,
   type RoutineFile,
 } from '../../data/routineFile'
+import { runSafe } from '../../lib/runSafe'
 import { Card } from '../../ui/Card'
 import { Button } from './controls'
 
@@ -75,10 +76,13 @@ export function ImportRoutine({ hasRoutine, onBack, onDone }: Props) {
             onChange={async (e) => {
               const f = e.target.files?.[0]
               if (!f) return
-              const t = await f.text()
-              setText(t)
-              await review(t)
-              e.target.value = ''
+              const input = e.target
+              await runSafe(async () => {
+                const t = await f.text()
+                setText(t)
+                await review(t)
+              }, 'No se pudo leer el archivo')
+              input.value = ''
             }}
           />
         </label>
@@ -92,7 +96,7 @@ export function ImportRoutine({ hasRoutine, onBack, onDone }: Props) {
             className="w-full rounded-xl border border-line bg-bg p-3 font-mono text-xs text-fg"
           />
         </label>
-        <Button kind="primary" disabled={!text.trim()} onClick={() => review(text)}>
+        <Button kind="primary" disabled={!text.trim()} onClick={() => runSafe(() => review(text), 'No se pudo revisar')}>
           Revisar
         </Button>
         <a href={HELP_URL} target="_blank" rel="noopener noreferrer" className="text-sm text-accent underline">

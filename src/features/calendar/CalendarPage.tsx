@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../data/db'
 import { Card } from '../../ui/Card'
 import { Chip } from '../../ui/Chip'
+import { Loading } from '../../ui/Loading'
 import { ProgressBar } from '../../ui/ProgressBar'
 import { daysInMonth, makeDate, monthName, parseDate, todayStr } from '../../lib/dates'
 import { monthProgress } from '../../lib/calc'
@@ -109,7 +110,7 @@ export function CalendarPage() {
   }
   const isCurrent = year === t.year && month === t.month
 
-  if (!data || !view) return null
+  if (!data || !view) return <Loading />
 
   if (data.dayTemplates.length === 0) {
     return (

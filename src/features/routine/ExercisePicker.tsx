@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { MUSCLE_GROUPS } from '../../data/catalog'
 import { db } from '../../data/db'
 import { Card } from '../../ui/Card'
+import { useAction } from '../../ui/useAction'
 import { Button, TextInput } from './controls'
 import { createCustomExercise } from './routineData'
 
@@ -22,6 +23,8 @@ export function ExercisePicker({
   const [cName, setCName] = useState('')
   const [cVariant, setCVariant] = useState('')
   const [cGroup, setCGroup] = useState<string>(MUSCLE_GROUPS[0])
+
+  const { busy, run } = useAction()
 
   const nq = norm(q)
   const list = (exercises ?? [])
@@ -59,15 +62,17 @@ export function ExercisePicker({
             <Button
               kind="primary"
               className="flex-1"
-              disabled={!cName.trim()}
-              onClick={async () => {
-                const ex = await createCustomExercise(db, {
-                  name: cName,
-                  variant: cVariant,
-                  muscleGroup: cGroup,
-                })
-                onPick(ex.id)
-              }}
+              disabled={busy || !cName.trim()}
+              onClick={() =>
+                run(async () => {
+                  const ex = await createCustomExercise(db, {
+                    name: cName,
+                    variant: cVariant,
+                    muscleGroup: cGroup,
+                  })
+                  onPick(ex.id)
+                }, 'No se pudo crear')
+              }
             >
               Crear y añadir
             </Button>

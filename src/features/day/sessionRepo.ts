@@ -85,31 +85,51 @@ export interface SaveSetInput {
 
 /** Crea o actualiza la serie (sessionId + exerciseId + setNumber). Crea la sesión si hace falta. */
 export async function saveSet(input: SaveSetInput, db: RodGymDB = defaultDb): Promise<SetLog> {
-  const session = await getOrCreateSession(input.date, input.dayTemplateId, db)
-  const existing = await db.setLogs
-    .where('sessionId')
-    .equals(session.id)
-    .filter((l) => l.exerciseId === input.exerciseId && l.setNumber === input.setNumber)
-    .first()
-  const log: SetLog = {
-    id: existing?.id ?? newId(),
-    sessionId: session.id,
-    exerciseId: input.exerciseId,
-    setNumber: input.setNumber,
-    weightKg: input.weightKg,
-    reps: input.reps,
-    ...(input.rir !== undefined ? { rir: input.rir } : {}),
-  }
-  await db.setLogs.put(log)
-  await recomputeStatus(session.id, db)
-  return log
+  // En una transacción: dos pulsaciones seguidas no crean la serie dos veces.
+  return db.transaction('rw', [db.workoutSessions, db.dayTemplates, db.templateExercises, db.setLogs], async () => {
+    const session = await getOrCreateSession(input.date, input.dayTemplateId, db)
+    const existing = await findSetLogs(session.id, input.exerciseId, input.setNumber, db).first()
+    const log: SetLog = {
+      id: existing?.id ?? newId(),
+      sessionId: session.id,
+      exerciseId: input.exerciseId,
+      setNumber: input.setNumber,
+      weightKg: input.weightKg,
+      reps: input.reps,
+      ...(input.rir !== undefined ? { rir: input.rir } : {}),
+    }
+    await db.setLogs.put(log)
+    await recomputeStatus(session.id, db)
+    return log
+  })
 }
 
+function findSetLogs(sessionId: string, exerciseId: string, setNumber: number, db: RodGymDB) {
+  return db.setLogs
+    .where('sessionId')
+    .equals(sessionId)
+    .filter((l) => l.exerciseId === exerciseId && l.setNumber === setNumber)
+}
+
+/**
+ * Borra la serie (y sus posibles duplicados) y recalcula el estado, todo en una transacción.
+ * Si la sesión se queda vacía (sin series, cardio, notas ni estado manual), también se borra.
+ */
 export async function deleteSet(setId: string, db: RodGymDB = defaultDb): Promise<void> {
-  const log = await db.setLogs.get(setId)
-  if (!log) return
-  await db.setLogs.delete(setId)
-  await recomputeStatus(log.sessionId, db)
+  await db.transaction('rw', [db.workoutSessions, db.templateExercises, db.setLogs, db.cardioLogs], async () => {
+    const log = await db.setLogs.get(setId)
+    if (!log) return
+    await findSetLogs(log.sessionId, log.exerciseId, log.setNumber, db).delete()
+    const session: WorkoutSession | undefined = await db.workoutSessions.get(log.sessionId)
+    if (!session) return
+    const empty =
+      !session.statusManual &&
+      !session.notes &&
+      (await db.setLogs.where('sessionId').equals(session.id).count()) === 0 &&
+      (await db.cardioLogs.where('sessionId').equals(session.id).count()) === 0
+    if (empty) await db.workoutSessions.delete(session.id)
+    else await recomputeStatus(session.id, db)
+  })
 }
 
 /** Fija el estado a mano (queda marcado como manual). Crea la sesión si no existe. */
@@ -170,14 +190,17 @@ export async function saveCardio(
   values: { minutes?: number; km?: number },
   db: RodGymDB = defaultDb,
 ): Promise<void> {
-  const session = await getOrCreateSession(date, dayTemplateId, db)
-  const existing = await db.cardioLogs.where('sessionId').equals(session.id).first()
-  if (values.minutes === undefined && values.km === undefined) {
-    if (existing) await db.cardioLogs.delete(existing.id)
-    return
-  }
-  const log: CardioLog = { id: existing?.id ?? newId(), sessionId: session.id, ...values }
-  await db.cardioLogs.put(log)
+  await db.transaction('rw', [db.workoutSessions, db.dayTemplates, db.cardioLogs], async () => {
+    const session = await getOrCreateSession(date, dayTemplateId, db)
+    const mine = db.cardioLogs.where('sessionId').equals(session.id)
+    if (values.minutes === undefined && values.km === undefined) {
+      await mine.delete()
+      return
+    }
+    const existing = await mine.first()
+    const log: CardioLog = { id: existing?.id ?? newId(), sessionId: session.id, ...values }
+    await db.cardioLogs.put(log)
+  })
 }
 
 /** Excepción manual: ese día se entrena `dayTemplateId` (p. ej. un día de descanso). */

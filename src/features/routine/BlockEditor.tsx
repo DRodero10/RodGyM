@@ -2,8 +2,11 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { db } from '../../data/db'
 import { addDays, diffDays, formatLong, todayStr } from '../../lib/dates'
+import { runSafe } from '../../lib/runSafe'
 import { Card } from '../../ui/Card'
 import { Chip, intensityLabel } from '../../ui/Chip'
+import { Loading } from '../../ui/Loading'
+import { useAction } from '../../ui/useAction'
 import { Button, TextInput } from './controls'
 import {
   WEEKDAYS,
@@ -18,7 +21,8 @@ import {
 export function BlockEditor() {
   const blocks = useLiveQuery(() => db.trainingBlocks.orderBy('startDate').toArray(), [])
   const [start, setStart] = useState(todayStr())
-  if (!blocks) return null
+  const { busy, run } = useAction()
+  if (!blocks) return <Loading />
 
   const today = todayStr()
   const active =
@@ -46,7 +50,7 @@ export function BlockEditor() {
                   defaultValue={w.label}
                   onBlur={(e) => {
                     const v = e.currentTarget.value.trim()
-                    if (v !== w.label) void setBlockWeekLabel(db, active.id, wi, v)
+                    if (v !== w.label) void runSafe(() => setBlockWeekLabel(db, active.id, wi, v), 'No se pudo guardar')
                   }}
                 />
               </div>
@@ -58,7 +62,7 @@ export function BlockEditor() {
                       key={d}
                       type="button"
                       aria-label={`Semana ${wi + 1}, ${WEEKDAY_LETTERS[d - 1]}: ${intensityLabel[i]}`}
-                      onClick={() => cycleBlockIntensity(db, active.id, wi, d)}
+                      onClick={() => runSafe(() => cycleBlockIntensity(db, active.id, wi, d), 'No se pudo guardar')}
                       className="flex min-h-14 flex-col items-center justify-center gap-1"
                     >
                       <span className="text-xs text-muted">{WEEKDAY_LETTERS[d - 1]}</span>
@@ -72,7 +76,7 @@ export function BlockEditor() {
             </div>
           ))}
           {blocks.length > 1 && (
-            <Button kind="danger" onClick={() => deleteBlock(db, active.id)}>
+            <Button kind="danger" disabled={busy} onClick={() => run(() => deleteBlock(db, active.id), 'No se pudo borrar')}>
               Borrar este bloque
             </Button>
           )}
@@ -87,7 +91,7 @@ export function BlockEditor() {
           Empieza el
           <TextInput type="date" value={start} onChange={(e) => setStart(e.target.value)} />
         </label>
-        <Button kind="primary" disabled={!start} onClick={() => createBlock(db, start)}>
+        <Button kind="primary" disabled={busy || !start} onClick={() => run(() => createBlock(db, start), 'No se pudo crear')}>
           Crear bloque
         </Button>
         {active && (

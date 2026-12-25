@@ -1,8 +1,12 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { db } from '../../data/db'
 import type { Exercise, TemplateExercise } from '../../data/types'
+import { runSafe } from '../../lib/runSafe'
 import { Card } from '../../ui/Card'
+import { Loading } from '../../ui/Loading'
+import { toast } from '../../ui/toastStore'
+import { useAction } from '../../ui/useAction'
 import { Button, NumberField, TextInput } from './controls'
 import { ExercisePicker } from './ExercisePicker'
 import {
@@ -25,17 +29,18 @@ export function DayEditor({ id, onBack }: { id: string; onBack: () => void }) {
     return tes.map((t, i) => ({ ...t, exercise: exs[i], muscleGroup: exs[i]?.muscleGroup ?? 'Otros' }))
   }, [id])
   const [picking, setPicking] = useState(false)
+  const { busy, run } = useAction()
+  const save = (action: () => unknown) => void runSafe(action, 'No se pudo guardar')
+  const move = (teId: string, dir: -1 | 1) => run(() => moveTemplateExercise(db, teId, dir), 'No se pudo mover')
 
-  if (template === null)
-    return (
-      <div className="flex flex-col gap-4">
-        <Button className="self-start" onClick={onBack}>
-          ‹ Volver
-        </Button>
-        <p className="text-sm text-muted">Día eliminado.</p>
-      </div>
-    )
-  if (!template || !rows) return null
+  // El día se ha borrado mientras se editaba: se vuelve a la lista.
+  useEffect(() => {
+    if (template !== null) return
+    toast('Ese día ya no existe')
+    onBack()
+  }, [template, onBack])
+
+  if (!template || !rows) return <Loading />
   const position = new Map(rows.map((r, i) => [r.id, i]))
 
   return (
@@ -51,7 +56,7 @@ export function DayEditor({ id, onBack }: { id: string; onBack: () => void }) {
             defaultValue={template.name}
             onBlur={(e) => {
               const v = e.currentTarget.value.trim()
-              if (v && v !== template.name) void updateDayTemplate(db, id, { name: v })
+              if (v && v !== template.name) save(() => updateDayTemplate(db, id, { name: v }))
             }}
           />
         </label>
@@ -60,7 +65,10 @@ export function DayEditor({ id, onBack }: { id: string; onBack: () => void }) {
             type="checkbox"
             className="size-6 accent-accent"
             checked={template.hasCardio}
-            onChange={(e) => void updateDayTemplate(db, id, { hasCardio: e.target.checked })}
+            onChange={(e) => {
+              const hasCardio = e.target.checked
+              save(() => updateDayTemplate(db, id, { hasCardio }))
+            }}
           />
           Lleva cardio (+ run)
         </label>
@@ -83,7 +91,7 @@ export function DayEditor({ id, onBack }: { id: string; onBack: () => void }) {
                       aria-label="Subir"
                       disabled={i === 0}
                       className="w-11 px-0"
-                      onClick={() => moveTemplateExercise(db, r.id, -1)}
+                      onClick={() => move(r.id, -1)}
                     >
                       ↑
                     </Button>
@@ -91,36 +99,41 @@ export function DayEditor({ id, onBack }: { id: string; onBack: () => void }) {
                       aria-label="Bajar"
                       disabled={i === rows.length - 1}
                       className="w-11 px-0"
-                      onClick={() => moveTemplateExercise(db, r.id, 1)}
+                      onClick={() => move(r.id, 1)}
                     >
                       ↓
                     </Button>
                   </div>
                 </div>
                 <div className="flex gap-2">
-                  <NumberField label="Series" min={1} value={r.sets} onCommit={(n) => updateTemplateExercise(db, r.id, { sets: n })} />
+                  <NumberField label="Series" min={1} value={r.sets} onCommit={(n) => save(() => updateTemplateExercise(db, r.id, { sets: n }))} />
                   <NumberField
                     label={r.exercise?.unit === 'seconds' ? 'Seg mín' : 'Reps mín'}
                     min={1}
                     value={r.repsMin}
-                    onCommit={(n) => updateTemplateExercise(db, r.id, { repsMin: n, repsMax: Math.max(n, r.repsMax) })}
+                    onCommit={(n) => save(() => updateTemplateExercise(db, r.id, { repsMin: n, repsMax: Math.max(n, r.repsMax) }))}
                   />
                   <NumberField
                     label={r.exercise?.unit === 'seconds' ? 'Seg máx' : 'Reps máx'}
                     min={1}
                     value={r.repsMax}
-                    onCommit={(n) => updateTemplateExercise(db, r.id, { repsMax: n, repsMin: Math.min(n, r.repsMin) })}
+                    onCommit={(n) => save(() => updateTemplateExercise(db, r.id, { repsMax: n, repsMin: Math.min(n, r.repsMin) }))}
                   />
                 </div>
                 <div className="flex gap-2">
-                  <NumberField label="RIR" value={r.rirTarget} onCommit={(n) => updateTemplateExercise(db, r.id, { rirTarget: n })} />
+                  <NumberField label="RIR" value={r.rirTarget} onCommit={(n) => save(() => updateTemplateExercise(db, r.id, { rirTarget: n }))} />
                   <NumberField
                     label="Descanso (s)"
                     value={r.restSeconds}
-                    onCommit={(n) => updateTemplateExercise(db, r.id, { restSeconds: n })}
+                    onCommit={(n) => save(() => updateTemplateExercise(db, r.id, { restSeconds: n }))}
                   />
                   <div className="flex flex-1 items-end">
-                    <Button kind="danger" className="w-full" onClick={() => removeTemplateExercise(db, r.id)}>
+                    <Button
+                      kind="danger"
+                      className="w-full"
+                      disabled={busy}
+                      onClick={() => run(() => removeTemplateExercise(db, r.id), 'No se pudo borrar')}
+                    >
                       Quitar
                     </Button>
                   </div>
@@ -133,7 +146,7 @@ export function DayEditor({ id, onBack }: { id: string; onBack: () => void }) {
                     placeholder="Opcional"
                     onBlur={(e) => {
                       const v = e.currentTarget.value.trim()
-                      if (v !== (r.note ?? '')) void updateTemplateExercise(db, r.id, { note: v || undefined })
+                      if (v !== (r.note ?? '')) save(() => updateTemplateExercise(db, r.id, { note: v || undefined }))
                     }}
                   />
                 </label>
@@ -147,10 +160,12 @@ export function DayEditor({ id, onBack }: { id: string; onBack: () => void }) {
       {picking ? (
         <ExercisePicker
           onClose={() => setPicking(false)}
-          onPick={async (exerciseId) => {
-            await addTemplateExercise(db, id, exerciseId)
-            setPicking(false)
-          }}
+          onPick={(exerciseId) =>
+            run(async () => {
+              await addTemplateExercise(db, id, exerciseId)
+              setPicking(false)
+            }, 'No se pudo añadir')
+          }
         />
       ) : (
         <Button kind="primary" onClick={() => setPicking(true)}>

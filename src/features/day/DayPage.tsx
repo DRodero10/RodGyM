@@ -5,8 +5,10 @@ import { db } from '../../data/db'
 import type { SessionStatus } from '../../data/types'
 import { addDays, formatLong, todayStr } from '../../lib/dates'
 import { resolveDay } from '../../lib/plan'
+import { runSafe } from '../../lib/runSafe'
 import { Card } from '../../ui/Card'
 import { Chip, intensityLabel } from '../../ui/Chip'
+import { Loading } from '../../ui/Loading'
 import { listDayTemplates } from '../routine/routineData'
 import { ExerciseCard } from './ExerciseCard'
 import { parseNum, rirText } from './dayLogic'
@@ -26,7 +28,8 @@ const STATUSES: { value: SessionStatus; label: string }[] = [
 function Cardio({ date, templateId, minutes, km }: { date: string; templateId: string; minutes?: number; km?: number }) {
   const [m, setM] = useState(minutes !== undefined ? String(minutes) : '')
   const [k, setK] = useState(km !== undefined ? String(km).replace('.', ',') : '')
-  const save = () => saveCardio(date, templateId, { minutes: parseNum(m), km: parseNum(k) })
+  const save = () =>
+    runSafe(() => saveCardio(date, templateId, { minutes: parseNum(m), km: parseNum(k) }), 'No se pudo guardar el cardio')
   const cls = 'w-full rounded-xl border border-line bg-bg px-2 py-3 text-center text-xl font-semibold outline-none focus:border-accent'
   return (
     <Card>
@@ -70,7 +73,7 @@ export function DayPage() {
     const logs = session ? await db.setLogs.where('sessionId').equals(session.id).toArray() : []
     const cardio = session ? await db.cardioLogs.where('sessionId').equals(session.id).first() : undefined
     const history = await loadHistory(tes.map((t) => t.exerciseId), fecha)
-    return { resolved, templates, exercises, template, tes, session, logs, cardio, history }
+    return { fecha, resolved, templates, exercises, template, tes, session, logs, cardio, history }
   }, [fecha])
 
   // Al cambiar de día, reinicia el estado local de los componentes hijos (key por fecha).
@@ -92,7 +95,8 @@ export function DayPage() {
     </div>
   )
 
-  if (!data) return <div className="text-muted">Cargando…</div>
+  // Al cambiar de día, useLiveQuery conserva un momento los datos del anterior: no se pintan.
+  if (!data || data.fecha !== fecha) return <Loading />
 
   if (data.templates.length === 0) {
     return (
@@ -130,7 +134,7 @@ export function DayPage() {
           <p className="mt-4 text-sm text-muted">¿Quieres entrenar igualmente? Elige un tipo de día:</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {data.templates.map((t) => (
-              <button key={t.id} type="button" onClick={() => setDayException(fecha, t.id)} className="rounded-full border border-line px-4 py-2 text-sm font-medium">
+              <button key={t.id} type="button" onClick={() => runSafe(() => setDayException(fecha, t.id), 'No se pudo cambiar el día')} className="rounded-full border border-line px-4 py-2 text-sm font-medium">
                 {t.name}
               </button>
             ))}
@@ -186,7 +190,7 @@ export function DayPage() {
       </Card>
 
       {template.hasCardio && (
-        <Cardio key={cardio?.id ?? 'new'} date={fecha} templateId={template.id} minutes={cardio?.minutes} km={cardio?.km} />
+        <Cardio date={fecha} templateId={template.id} minutes={cardio?.minutes} km={cardio?.km} />
       )}
 
       <Card>
@@ -197,7 +201,7 @@ export function DayPage() {
               key={s.value}
               type="button"
               aria-pressed={session?.status === s.value}
-              onClick={() => setSessionStatus(fecha, template.id, s.value)}
+              onClick={() => runSafe(() => setSessionStatus(fecha, template.id, s.value), 'No se pudo guardar')}
               className={`rounded-xl border px-2 py-3 text-sm font-semibold ${session?.status === s.value ? 'border-accent bg-accent text-accent-fg' : 'border-line text-fg'}`}
             >
               {s.label}

@@ -11,7 +11,11 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // La versión nueva espera y la app la ofrece con un aviso (src/pwa.ts).
+      registerType: 'prompt',
+      injectRegister: false,
+      // woff2: la fuente también tiene que estar disponible sin conexión.
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'] },
       includeAssets: ['icon.svg'],
       manifest: {
         name: 'RodGyM',

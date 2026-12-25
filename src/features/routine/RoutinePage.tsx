@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { ensureCatalog } from '../../data/catalog'
 import { db } from '../../data/db'
 import { BlockEditor } from './BlockEditor'
@@ -7,6 +7,8 @@ import { ClearRoutine } from './ClearRoutine'
 import { DayEditor } from './DayEditor'
 import { DayList } from './DayList'
 import { exportRoutineJson } from '../../data/routineFile'
+import { runSafe } from '../../lib/runSafe'
+import { Loading } from '../../ui/Loading'
 import { Button } from './controls'
 import { FirstUse } from './FirstUse'
 import { ImportRoutine } from './ImportRoutine'
@@ -40,10 +42,12 @@ export function RoutinePage() {
   const count = useLiveQuery(() => db.dayTemplates.count(), [])
 
   useEffect(() => {
-    void ensureCatalog(db)
+    void runSafe(() => ensureCatalog(db), 'No se pudo cargar el catálogo')
   }, [])
 
-  if (count === undefined) return null
+  const closeEditor = useCallback(() => setEditing(null), [])
+
+  if (count === undefined) return <Loading />
   if (importing)
     return (
       <ImportRoutine
@@ -57,7 +61,7 @@ export function RoutinePage() {
       />
     )
   if (count === 0 && !editing) return <FirstUse onCreated={setEditing} onImport={() => setImporting(true)} />
-  if (editing) return <DayEditor id={editing} onBack={() => setEditing(null)} />
+  if (editing) return <DayEditor id={editing} onBack={closeEditor} />
 
   return (
     <div className="flex flex-col gap-4">
@@ -71,7 +75,7 @@ export function RoutinePage() {
         <Button className="flex-1" onClick={() => { setNotice(null); setClearing(false); setImporting(true) }}>
           Importar rutina
         </Button>
-        <Button className="flex-1" onClick={() => void downloadRoutine()}>
+        <Button className="flex-1" onClick={() => void runSafe(downloadRoutine, 'No se pudo exportar')}>
           Exportar mi rutina
         </Button>
       </div>

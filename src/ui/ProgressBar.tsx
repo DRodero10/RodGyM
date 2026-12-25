@@ -16,7 +16,7 @@ export function ProgressBar({ value, className = '', label }: ProgressBarProps) 
       aria-label={label}
       className={`h-2 w-full overflow-hidden rounded-full bg-moderate ${className}`}
     >
-      <div className="h-full rounded-full bg-accent" style={{ width: `${v}%` }} />
+      <div className="progress-fill h-full rounded-full bg-accent" style={{ width: `${v}%` }} />
     </div>
   )
 }
