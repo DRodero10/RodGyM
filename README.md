@@ -16,7 +16,7 @@ Se publica con **GitHub Pages** y **tus datos se guardan solo en tu dispositivo*
 ## Pasar tu rutina con una IA
 
 ¿Tienes tu rutina en unas notas, una foto o un PDF? Pídele a una IA (ChatGPT, Claude, Gemini…) que la convierta al formato de RodGyM y pásala a la app con **Rutina → Importar rutina**.
-Guía y prompt listo para copiar: [`docs/IMPORTAR-RUTINA.md`](docs/IMPORTAR-RUTINA.md). Rutinas de ejemplo para importar: [`rutinas/`](rutinas/).
+Guía y prompt listo para copiar: [`docs/IMPORTAR-RUTINA.md`](docs/IMPORTAR-RUTINA.md).
 
 ## Desarrollo
 

@@ -94,7 +94,7 @@ Mi rutina:
 | `semana` | No | `lunes`…`domingo` (`miercoles`, `sabado` sin tilde): nombre exacto de un día o `null` |
 
 - Esquema formal: [`rutina.schema.json`](rutina.schema.json)
-- Ejemplo completo: [`rutinas/rutina-4x10.json`](../rutinas/rutina-4x10.json)
+- Ejemplo completo: el que aparece dentro del prompt de arriba.
 
 ## Problemas frecuentes
 
