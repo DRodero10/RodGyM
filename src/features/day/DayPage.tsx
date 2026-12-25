@@ -58,10 +58,13 @@ export function DayPage() {
       listDayTemplates(db),
       db.exercises.toArray(),
     ])
-    const resolved = resolveDay(fecha, { weeklySplit, plannedDays, trainingBlocks })
+    const resolved = resolveDay(fecha, { weeklySplit, plannedDays, trainingBlocks, dayTemplates: templates })
     const template = templates.find((t) => t.id === resolved.dayTemplateId)
+    const known = new Set(exercises.map((e) => e.id))
     const tes = template
-      ? (await db.templateExercises.where('dayTemplateId').equals(template.id).toArray()).sort((a, b) => a.order - b.order)
+      ? (await db.templateExercises.where('dayTemplateId').equals(template.id).toArray())
+          .filter((t) => known.has(t.exerciseId))
+          .sort((a, b) => a.order - b.order)
       : []
     const session = await db.workoutSessions.where('date').equals(fecha).first()
     const logs = session ? await db.setLogs.where('sessionId').equals(session.id).toArray() : []
@@ -106,10 +109,21 @@ export function DayPage() {
 
   const { resolved, template, tes, session, logs, cardio, history, exercises } = data
 
+  const orphanNotice = session?.dayTemplateId && !data.templates.some((t) => t.id === session.dayTemplateId) && (
+    <Card>
+      <h3 className="font-bold">Día eliminado</h3>
+      <p className="mt-1 text-sm text-muted">
+        Este día tiene un entreno de una rutina que ya no existe
+        {logs.length > 0 ? ` (${logs.length} ${logs.length === 1 ? 'serie' : 'series'})` : ''}. Se conserva en tu historial.
+      </p>
+    </Card>
+  )
+
   if (!template) {
     return (
-      <div>
+      <div className="space-y-4">
         {header}
+        {orphanNotice}
         <Card>
           <h2 className="text-2xl font-bold">Descanso</h2>
           <p className="mt-1 text-muted">Hoy no toca entrenar.</p>
@@ -140,6 +154,7 @@ export function DayPage() {
   return (
     <div className="space-y-4 pb-8" key={fecha}>
       {header}
+      {orphanNotice}
       <Card className="p-5">
         {resolved.intensity && <Chip variant={resolved.intensity} className="px-3 py-1 text-sm font-semibold">{intensityLabel[resolved.intensity]}</Chip>}
         <h2 className="mt-3 text-3xl font-bold">{template.name}</h2>

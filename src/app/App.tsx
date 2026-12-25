@@ -1,4 +1,5 @@
 import { HashRouter, Navigate, Route, Routes } from 'react-router'
+import { ErrorBoundary } from './ErrorBoundary'
 import { Layout } from './Layout'
 import { CalendarPage } from '../features/calendar/CalendarPage'
 import { DayPage } from '../features/day/DayPage'
@@ -14,16 +15,18 @@ function TodayRedirect() {
 export function App() {
   return (
     <HashRouter>
-      <Routes>
-        <Route element={<Layout />}>
-          <Route index element={<CalendarPage />} />
-          <Route path="hoy" element={<TodayRedirect />} />
-          <Route path="dia/:fecha" element={<DayPage />} />
-          <Route path="rutina" element={<RoutinePage />} />
-          <Route path="progreso" element={<ProgressPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Route>
-      </Routes>
+      <ErrorBoundary>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route index element={<CalendarPage />} />
+            <Route path="hoy" element={<TodayRedirect />} />
+            <Route path="dia/:fecha" element={<DayPage />} />
+            <Route path="rutina" element={<RoutinePage />} />
+            <Route path="progreso" element={<ProgressPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Route>
+        </Routes>
+      </ErrorBoundary>
     </HashRouter>
   )
 }

@@ -1,5 +1,6 @@
 import { CATALOG, MUSCLE_GROUPS, ensureCatalog, exerciseSlug } from './catalog'
 import { newId, type RodGymDB } from './db'
+import { pruneDanglingExceptions } from './plannedDays'
 import { ensureStartDate } from './profile'
 import type { DayTemplate, Exercise, TemplateExercise, Weekday } from './types'
 import { todayStr } from '../lib/dates'
@@ -283,7 +284,7 @@ export async function applyImport(
   let ejerciciosNuevos = 0
   await db.transaction(
     'rw',
-    [db.exercises, db.dayTemplates, db.templateExercises, db.weeklySplit],
+    [db.exercises, db.dayTemplates, db.templateExercises, db.weeklySplit, db.plannedDays],
     async () => {
       const list = await db.exercises.toArray()
       if (mode === 'replace') {
@@ -337,6 +338,7 @@ export async function applyImport(
           await db.weeklySplit.put({ weekday: wd, dayTemplateId: target ? (idByName.get(norm(target)) ?? null) : null })
         }
       }
+      if (mode === 'replace') await pruneDanglingExceptions(db)
     },
   )
   await ensureStartDate(db, todayStr())

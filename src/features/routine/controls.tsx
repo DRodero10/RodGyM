@@ -7,11 +7,12 @@ export function Button({
   kind = 'ghost',
   className = '',
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { kind?: 'primary' | 'ghost' | 'danger' }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { kind?: 'primary' | 'ghost' | 'danger' | 'dangerSolid' }) {
   const k = {
     primary: 'bg-accent text-accent-fg',
     ghost: 'border border-line text-fg',
     danger: 'border border-danger text-danger',
+    dangerSolid: 'bg-danger text-accent-fg',
   }[kind]
   return <button type="button" className={`${base} ${k} ${className}`} {...props} />
 }

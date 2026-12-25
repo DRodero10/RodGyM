@@ -18,7 +18,7 @@ import {
 type Row = TemplateExercise & { exercise?: Exercise; muscleGroup: string }
 
 export function DayEditor({ id, onBack }: { id: string; onBack: () => void }) {
-  const template = useLiveQuery(() => db.dayTemplates.get(id), [id])
+  const template = useLiveQuery(async () => (await db.dayTemplates.get(id)) ?? null, [id])
   const rows = useLiveQuery(async (): Promise<Row[]> => {
     const tes = await listTemplateExercises(db, id)
     const exs = await db.exercises.bulkGet(tes.map((t) => t.exerciseId))
@@ -26,6 +26,15 @@ export function DayEditor({ id, onBack }: { id: string; onBack: () => void }) {
   }, [id])
   const [picking, setPicking] = useState(false)
 
+  if (template === null)
+    return (
+      <div className="flex flex-col gap-4">
+        <Button className="self-start" onClick={onBack}>
+          ‹ Volver
+        </Button>
+        <p className="text-sm text-muted">Día eliminado.</p>
+      </div>
+    )
   if (!template || !rows) return null
   const position = new Map(rows.map((r, i) => [r.id, i]))
 

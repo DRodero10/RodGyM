@@ -1,5 +1,6 @@
 import type {
   DateStr,
+  DayTemplate,
   Intensity,
   PlannedDay,
   TrainingBlock,
@@ -12,6 +13,8 @@ export interface PlanData {
   weeklySplit: WeeklySplitEntry[]
   plannedDays: PlannedDay[]
   trainingBlocks: TrainingBlock[]
+  /** Plantillas existentes. Si se indica, las referencias a plantillas borradas se ignoran. */
+  dayTemplates?: Pick<DayTemplate, 'id'>[]
 }
 
 export interface ResolvedDay {
@@ -55,12 +58,16 @@ export function resolveDay(fecha: DateStr, data: PlanData): ResolvedDay {
   const exception = data.plannedDays.find((p) => p.date === fecha)
   const weekday = weekdayOf(fecha)
 
-  let dayTemplateId: string | null
-  if (exception && exception.dayTemplateId !== undefined) {
-    dayTemplateId = exception.dayTemplateId
-  } else {
-    dayTemplateId = data.weeklySplit.find((w) => w.weekday === weekday)?.dayTemplateId ?? null
-  }
+  const known = data.dayTemplates && new Set(data.dayTemplates.map((t) => t.id))
+  const exists = (id: string | null) => id === null || !known || known.has(id)
+
+  // Una excepción que apunta a una plantilla borrada se ignora y manda el split.
+  const override =
+    exception?.dayTemplateId !== undefined && exists(exception.dayTemplateId)
+      ? exception.dayTemplateId
+      : undefined
+  const fromSplit = data.weeklySplit.find((w) => w.weekday === weekday)?.dayTemplateId ?? null
+  const dayTemplateId = override !== undefined ? override : exists(fromSplit) ? fromSplit : null
 
   const bw = findBlockWeek(fecha, data.trainingBlocks)
   const week = bw?.block.weeks[bw.weekNumber - 1]
@@ -77,8 +84,7 @@ export function resolveDay(fecha: DateStr, data: PlanData): ResolvedDay {
     blockWeekLabel: week?.label,
     blockWeekNumber: bw?.weekNumber,
     blockId: bw?.block.id,
-    isException:
-      !!exception && (exception.dayTemplateId !== undefined || exception.intensity !== undefined),
+    isException: override !== undefined || exception?.intensity !== undefined,
   }
 }
 

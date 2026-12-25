@@ -25,9 +25,19 @@ export async function getOrCreateSession(
   dayTemplateId: string | null,
   db: RodGymDB = defaultDb,
 ): Promise<WorkoutSession> {
-  return db.transaction('rw', db.workoutSessions, async () => {
+  return db.transaction('rw', [db.workoutSessions, db.dayTemplates], async () => {
     const existing = await getSession(date, db)
-    if (existing) return existing
+    if (existing) {
+      // Si la plantilla de la sesión se borró, pasa a la actual para que el estado se pueda recalcular.
+      const orphan =
+        !!existing.dayTemplateId &&
+        !!dayTemplateId &&
+        !(await db.dayTemplates.get(existing.dayTemplateId)) &&
+        !!(await db.dayTemplates.get(dayTemplateId))
+      if (!orphan) return existing
+      await db.workoutSessions.update(existing.id, { dayTemplateId })
+      return { ...existing, dayTemplateId }
+    }
     const session: WorkoutSession = { id: newId(), date, dayTemplateId, status: 'partial' }
     await db.workoutSessions.add(session)
     return session

@@ -15,7 +15,7 @@ const HELP_URL = 'https://github.com/DRodero10/RodGyM/blob/main/docs/IMPORTAR-RU
 interface Props {
   hasRoutine: boolean
   onBack: () => void
-  onDone: (message: string) => void
+  onDone: (message: string, needsSplit: boolean) => void
 }
 
 export function ImportRoutine({ hasRoutine, onBack, onDone }: Props) {
@@ -44,9 +44,13 @@ export function ImportRoutine({ hasRoutine, onBack, onDone }: Props) {
     setBusy(true)
     try {
       const { diasCreados, ejerciciosNuevos } = await applyImport(routine, db, mode)
+      // Sin "semana", al reemplazar todos los días quedan en descanso: hay que avisarlo.
+      const needsSplit = mode === 'replace' && !routine.semana
       onDone(
         `Rutina importada: ${diasCreados} ${diasCreados === 1 ? 'día' : 'días'}` +
-          (ejerciciosNuevos ? ` y ${ejerciciosNuevos} ${ejerciciosNuevos === 1 ? 'ejercicio nuevo' : 'ejercicios nuevos'}.` : '.'),
+          (ejerciciosNuevos ? ` y ${ejerciciosNuevos} ${ejerciciosNuevos === 1 ? 'ejercicio nuevo' : 'ejercicios nuevos'}.` : '.') +
+          (needsSplit ? ' El archivo no dice qué toca cada día de la semana: asígnalo aquí para verlo en el calendario.' : ''),
+        needsSplit,
       )
     } catch (e) {
       setErrors([`No se pudo importar: ${(e as Error).message}`])

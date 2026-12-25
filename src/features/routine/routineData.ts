@@ -1,5 +1,6 @@
 import { newId, type RodGymDB } from '../../data/db'
 import { exerciseSlug } from '../../data/catalog'
+import { pruneDanglingExceptions } from '../../data/plannedDays'
 import type {
   BlockWeek,
   DayTemplate,
@@ -82,13 +83,14 @@ export async function updateDayTemplate(
 
 /** Borra el tipo de día, sus ejercicios y lo quita del split (queda como descanso). */
 export async function deleteDayTemplate(db: RodGymDB, id: string): Promise<void> {
-  await db.transaction('rw', [db.dayTemplates, db.templateExercises, db.weeklySplit], async () => {
+  await db.transaction('rw', [db.dayTemplates, db.templateExercises, db.weeklySplit, db.plannedDays], async () => {
     await db.templateExercises.where('dayTemplateId').equals(id).delete()
     const entries = await db.weeklySplit.toArray()
     for (const e of entries) {
       if (e.dayTemplateId === id) await db.weeklySplit.put({ weekday: e.weekday, dayTemplateId: null })
     }
     await db.dayTemplates.delete(id)
+    await pruneDanglingExceptions(db)
   })
 }
 
@@ -221,3 +223,42 @@ export async function deleteBlock(db: RodGymDB, id: string): Promise<void> {
 
 /** Último día (inclusive) de un bloque. */
 export const blockEndDate = (b: TrainingBlock): string => addDays(b.startDate, b.weeks.length * 7 - 1)
+
+/**
+ * Borra la rutina actual (días, sus ejercicios, semana, bloques y excepciones).
+ * El catálogo se conserva. Con `history: true` borra además sesiones, series, cardio,
+ * `profile.startDate` y todos los ejercicios propios; con `false` solo se borran los
+ * ejercicios propios que no aparecen en el historial.
+ */
+export async function clearRoutine(db: RodGymDB, { history }: { history: boolean }): Promise<void> {
+  await db.transaction(
+    'rw',
+    [
+      db.dayTemplates,
+      db.templateExercises,
+      db.weeklySplit,
+      db.trainingBlocks,
+      db.plannedDays,
+      db.exercises,
+      db.workoutSessions,
+      db.setLogs,
+      db.cardioLogs,
+      db.profile,
+    ],
+    async () => {
+      await Promise.all([
+        db.dayTemplates.clear(),
+        db.templateExercises.clear(),
+        db.weeklySplit.clear(),
+        db.trainingBlocks.clear(),
+        db.plannedDays.clear(),
+      ])
+      if (history) {
+        await Promise.all([db.workoutSessions.clear(), db.setLogs.clear(), db.cardioLogs.clear()])
+        await db.profile.update('me', { startDate: undefined })
+      }
+      const used = new Set((await db.setLogs.toArray()).map((l) => l.exerciseId))
+      await db.exercises.filter((e) => e.isCustom && !used.has(e.id)).delete()
+    },
+  )
+}

@@ -95,6 +95,7 @@ export function CalendarPage() {
       weeklySplit: data.weeklySplit,
       plannedDays: data.plannedDays,
       trainingBlocks: data.trainingBlocks,
+      dayTemplates: data.dayTemplates,
     }
     return {
       grid: buildMonthGrid(year, month, today, plan, data.dayTemplates, data.sessions, data.startDate),

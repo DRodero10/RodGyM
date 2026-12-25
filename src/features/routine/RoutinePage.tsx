@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { ensureCatalog } from '../../data/catalog'
 import { db } from '../../data/db'
 import { BlockEditor } from './BlockEditor'
+import { ClearRoutine } from './ClearRoutine'
 import { DayEditor } from './DayEditor'
 import { DayList } from './DayList'
 import { exportRoutineJson } from '../../data/routineFile'
@@ -18,10 +19,23 @@ const TABS: [Tab, string][] = [
   ['bloque', 'Bloque'],
 ]
 
+async function downloadRoutine() {
+  const json = await exportRoutineJson(db)
+  const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = 'rodgym-rutina.json'
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+}
+
 export function RoutinePage() {
   const [tab, setTab] = useState<Tab>('dias')
   const [editing, setEditing] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
+  const [clearing, setClearing] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const count = useLiveQuery(() => db.dayTemplates.count(), [])
 
@@ -35,10 +49,10 @@ export function RoutinePage() {
       <ImportRoutine
         hasRoutine={count > 0}
         onBack={() => setImporting(false)}
-        onDone={(msg) => {
+        onDone={(msg, needsSplit) => {
           setNotice(msg)
           setImporting(false)
-          setTab('dias')
+          setTab(needsSplit ? 'split' : 'dias')
         }}
       />
     )
@@ -54,26 +68,29 @@ export function RoutinePage() {
         </p>
       )}
       <div className="flex gap-2">
-        <Button className="flex-1" onClick={() => { setNotice(null); setImporting(true) }}>
+        <Button className="flex-1" onClick={() => { setNotice(null); setClearing(false); setImporting(true) }}>
           Importar rutina
         </Button>
-        <Button
-          className="flex-1"
-          onClick={async () => {
-            const json = await exportRoutineJson(db)
-            const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }))
-            const a = document.createElement('a')
-            a.href = url
-            a.download = 'rodgym-rutina.json'
-            document.body.appendChild(a)
-            a.click()
-            a.remove()
-            URL.revokeObjectURL(url)
-          }}
-        >
+        <Button className="flex-1" onClick={() => void downloadRoutine()}>
           Exportar mi rutina
         </Button>
       </div>
+      {clearing ? (
+        <ClearRoutine
+          onExport={downloadRoutine}
+          onCancel={() => setClearing(false)}
+          onCleared={() => {
+            setClearing(false)
+            setNotice(null)
+            setTab('dias')
+            window.scrollTo(0, 0)
+          }}
+        />
+      ) : (
+        <Button kind="dangerSolid" onClick={() => setClearing(true)}>
+          Borrar rutina actual
+        </Button>
+      )}
       <div role="tablist" className="grid grid-cols-3 gap-1 rounded-xl border border-line p-1">
         {TABS.map(([k, label]) => (
           <button
