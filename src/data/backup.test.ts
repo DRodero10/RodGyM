@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { RodGymDB } from './db'
 import { exportData, exportJson, importData } from './backup'
+import { defaultRepsOf, updateDefaultReps } from './profile'
 
 let db: RodGymDB
 beforeEach(async () => {
@@ -34,6 +35,18 @@ describe('backup', () => {
     await importData(json, other)
     expect(await other.exercises.toArray()).toHaveLength(1) // reemplaza todo
     expect((await exportData(other)).data).toEqual((await exportData(db)).data)
+  })
+
+  it('incluye las repeticiones por defecto y admite copias antiguas sin ellas', async () => {
+    await seed(db)
+    const old = await exportJson(db) // sin defaultReps, como las copias anteriores
+    await updateDefaultReps(db, () => 12)
+    const withSetting = await exportJson(db)
+
+    await importData(old, db)
+    expect(defaultRepsOf(await db.profile.get('me'))).toBe(10)
+    await importData(withSetting, db)
+    expect(defaultRepsOf(await db.profile.get('me'))).toBe(12)
   })
 
   it('rechaza archivos inválidos sin tocar los datos', async () => {

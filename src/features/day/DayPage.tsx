@@ -7,6 +7,7 @@ import { addDays, formatLong, todayStr, weekdayOf } from '../../lib/dates'
 import { createResolver, resolveDay } from '../../lib/plan'
 import { planPostpone } from '../../lib/postpone'
 import { loadPlan } from '../../data/planData'
+import { defaultRepsOf } from '../../data/profile'
 import { runSafe } from '../../lib/runSafe'
 import { Card } from '../../ui/Card'
 import { Chip, intensityLabel } from '../../ui/Chip'
@@ -108,6 +109,7 @@ async function loadDay(fecha: DateStr) {
   const logs = session ? await db.setLogs.where('sessionId').equals(session.id).toArray() : []
   const cardio = session ? await db.cardioLogs.where('sessionId').equals(session.id).first() : undefined
   const history = await loadHistory(tes.map((t) => t.exerciseId), fecha)
+  const defaultReps = defaultRepsOf(await db.profile.get('me'))
   const postpone =
     weekly && fecha <= today
       ? planPostpone(fecha, today, plan, await busyDates(fecha, addDays(fecha, 7 - weekdayOf(fecha))), startDate)
@@ -122,7 +124,7 @@ async function loadDay(fecha: DateStr) {
   const postponedAway = weekly && !!exception?.postponed && override === null
   return {
     fecha, resolved, templates, exercises, template, tes, session, logs, cardio, history,
-    weekly, overridden, base, postpone, carried, postponedAway,
+    defaultReps, weekly, overridden, base, postpone, carried, postponedAway,
   }
 }
 
@@ -291,6 +293,7 @@ function DayContent({ data }: { data: DayData }) {
                     dayTemplateId={template.id}
                     logs={logs.filter((l) => l.exerciseId === te.exerciseId)}
                     history={history[te.exerciseId]}
+                    defaultReps={data.defaultReps}
                   />
                 )
               })}

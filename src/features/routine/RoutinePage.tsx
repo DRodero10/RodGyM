@@ -17,6 +17,7 @@ import { downloadFile } from './download'
 import { FirstUse } from './FirstUse'
 import { ImportRoutine } from './ImportRoutine'
 import { PlanModeCard } from './PlanModeCard'
+import { SettingsCard } from './SettingsCard'
 import { SplitEditor } from './SplitEditor'
 import { VersionInfo } from './VersionInfo'
 
@@ -133,6 +134,7 @@ export function RoutinePage() {
         </>
       )}
       {tab === 'bloque' && <BlockEditor />}
+      <SettingsCard />
       <BackupZone
         onRestored={() => {
           setNotice(null)

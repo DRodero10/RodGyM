@@ -13,6 +13,11 @@ Se publica con **GitHub Pages** y **tus datos se guardan solo en tu dispositivo*
 > Estado: **Fases 0–3 hechas** (base, rutina manual, calendario y registro del día). Pendiente: planificador automático, progreso y copias de seguridad.
 > El plan completo está en [`docs/PLAN.md`](docs/PLAN.md).
 
+## Apuntar las series
+
+- El peso sale relleno con el de la última vez; las repeticiones, con **Rutina → Ajustes → Repeticiones por defecto** (10 si no lo cambias). Los ejercicios por tiempo salen con los segundos de la rutina.
+- Ajusta con **− / +** (2,5 kg, 1 repetición o 5 segundos) o escribe el número, y pulsa **✓** para guardar la serie.
+
 ## Si no puedes ir un día
 
 - **Cambiar entreno** (en la vista de cualquier día): elige qué tipo de día haces esa fecha, o Descanso. Solo cambia ese día; **Volver al plan** lo deshace. Lo ya apuntado se conserva en el historial.

@@ -17,6 +17,31 @@ export function parseReps(s: string): number | undefined {
   return /^\d+$/.test(t) && Number(t) >= 1 ? Number(t) : undefined
 }
 
+/**
+ * Repeticiones (o segundos) con las que sale una serie sin guardar ni borrador.
+ * Por repeticiones manda el ajuste; por tiempo, el objetivo de la rutina y, si no hay, la última vez.
+ */
+export function initialReps(
+  unit: 'reps' | 'seconds',
+  te: Pick<TemplateExercise, 'repsMin' | 'repsMax'>,
+  defaultReps: number,
+  lastReps: number | undefined,
+): number | undefined {
+  if (unit !== 'seconds') return defaultReps
+  return te.repsMax || te.repsMin || lastReps
+}
+
+/** Botones − / +: ±1 repetición (1–100) o ±5 segundos (mínimo 5). */
+export function stepReps(current: number | undefined, direction: -1 | 1, unit: 'reps' | 'seconds'): number {
+  const seconds = unit === 'seconds'
+  const min = seconds ? 5 : 1
+  const max = seconds ? Infinity : 100
+  const next = Math.min(max, Math.max(min, (current ?? 0) + direction * (seconds ? 5 : 1)))
+  // Con un valor escrito a mano fuera de los límites, el botón nunca mueve en sentido contrario.
+  if (current === undefined) return next
+  return direction > 0 ? Math.max(current, next) : Math.min(current, next)
+}
+
 export function repsLabel(te: Pick<TemplateExercise, 'repsMin' | 'repsMax'>): string {
   return te.repsMin === te.repsMax ? String(te.repsMax) : `${te.repsMin}–${te.repsMax}`
 }

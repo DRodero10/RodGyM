@@ -20,6 +20,7 @@ import {
   type RecentRecord,
 } from '../../lib/stats'
 import { ExerciseChart } from './ExerciseChart'
+import { MuscleCard } from './MuscleCard'
 import { WeeklyChart } from './WeeklyChart'
 import { fullDate, num, shortDate, unitOf, withUnit } from './format'
 
@@ -147,6 +148,8 @@ export function ProgressPage() {
         <Stat value={summary.streak} label={summary.streak === 1 ? 'Semana de racha' : 'Semanas de racha'} />
         <Stat value={summary.total} label={summary.total === 1 ? 'Entreno en total' : 'Entrenos en total'} />
       </dl>
+
+      <MuscleCard sets={data!.sets} sessions={data!.sessions} exercises={data!.exercises} today={today} />
 
       <Card>
         <h2 className={title}>Constancia</h2>

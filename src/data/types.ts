@@ -32,6 +32,8 @@ export interface Profile {
   startDate?: DateStr
   /** Modo de planificación; si falta, 'weekly'. */
   planMode?: PlanMode
+  /** Repeticiones con las que se rellena cada serie nueva (1–100); si falta, 10. */
+  defaultReps?: number
 }
 
 export interface Exercise {

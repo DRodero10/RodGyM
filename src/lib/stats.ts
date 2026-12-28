@@ -6,6 +6,7 @@
  * - Las series de sesiones 'skipped' ("no entrené") o con fecha futura no cuentan.
  * - Semanas de lunes a domingo.
  */
+import { MUSCLE_GROUPS } from '../data/catalog'
 import type { DateStr, DayTemplate, Exercise, SetLog, WeeklySplitEntry, WorkoutSession } from '../data/types'
 import { epley1RM } from './calc'
 import { addDays, weekdayOf } from './dates'
@@ -227,6 +228,75 @@ export function recentRecords(list: ExerciseProgress[], today: DateStr, days = 3
     if (r) out.push({ exerciseId: e.id, name: e.name, kind, ...r })
   }
   return out.sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name))
+}
+
+/** Músculos que se pintan en el cuerpo: los grupos del catálogo salvo 'Cardio'. */
+export type Muscle = Exclude<(typeof MUSCLE_GROUPS)[number], 'Cardio'>
+export const MUSCLES = MUSCLE_GROUPS.filter((g): g is Muscle => g !== 'Cardio')
+
+const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase()
+
+const LEGS: Muscle[] = ['Cuádriceps', 'Femoral', 'Glúteo', 'Gemelo']
+const ARMS: Muscle[] = ['Bíceps', 'Tríceps']
+/** Grupos genéricos o con otro nombre (rutinas importadas). Claves sin tildes y en minúscula. */
+const ALIASES: Record<string, Muscle[]> = {
+  pierna: LEGS,
+  piernas: LEGS,
+  brazo: ARMS,
+  brazos: ARMS,
+  hombros: ['Hombro'],
+  gluteos: ['Glúteo'],
+  gemelos: ['Gemelo'],
+  pantorrilla: ['Gemelo'],
+  isquios: ['Femoral'],
+  isquiotibiales: ['Femoral'],
+  abdominales: ['Abdomen'],
+  abs: ['Abdomen'],
+  core: ['Abdomen'],
+}
+
+/** Músculos de un grupo; vacío si no se pinta ('Cardio', 'Cuerpo completo', desconocidos). */
+export function musclesOf(group: string): Muscle[] {
+  const key = plain(group)
+  const exact = MUSCLES.find((m) => plain(m) === key)
+  return exact ? [exact] : (ALIASES[key] ?? [])
+}
+
+export interface MuscleSets {
+  sets: Record<Muscle, number>
+  /** Series que no van a ningún músculo: ejercicio eliminado o grupo que no se pinta. */
+  other: number
+}
+
+/**
+ * Series por músculo entre `from` y `to` (ambos incluidos), sin sesiones 'skipped'.
+ * Una serie de un grupo genérico ('Pierna') suma en cada uno de sus músculos.
+ */
+export function setsByMuscle(
+  setLogs: Pick<SetLog, 'sessionId' | 'exerciseId' | 'reps'>[],
+  sessions: SessionLike[],
+  exercises: Pick<Exercise, 'id' | 'muscleGroup'>[],
+  from: DateStr,
+  to: DateStr,
+): MuscleSets {
+  const valid = new Set<string>()
+  for (const s of sessions) if (s.status !== 'skipped' && s.date >= from && s.date <= to) valid.add(s.id)
+  const muscles = new Map(exercises.map((e) => [e.id, musclesOf(e.muscleGroup)]))
+  const sets = Object.fromEntries(MUSCLES.map((m) => [m, 0])) as Record<Muscle, number>
+  let other = 0
+  for (const s of setLogs) {
+    if (!valid.has(s.sessionId) || !(s.reps > 0)) continue
+    const list = muscles.get(s.exerciseId) ?? []
+    if (list.length === 0) other++
+    for (const m of list) sets[m]++
+  }
+  return { sets, other }
+}
+
+/** Nivel de 0 (sin series) a 4, relativo al músculo más trabajado. */
+export function muscleLevel(sets: number, max: number): 0 | 1 | 2 | 3 | 4 {
+  if (sets <= 0 || max <= 0) return 0
+  return Math.min(4, Math.ceil((sets / max) * 4)) as 1 | 2 | 3 | 4
 }
 
 /** Marcas "redondas" para un eje: paso 1, 2, 2,5 o 5 × 10ⁿ, cubriendo [min, max]. */

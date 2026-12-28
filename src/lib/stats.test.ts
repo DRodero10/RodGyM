@@ -6,8 +6,11 @@ import {
   changeSinceFirst,
   exerciseProgress,
   mostTrained,
+  muscleLevel,
+  musclesOf,
   niceTicks,
   recentRecords,
+  setsByMuscle,
   summarize,
   trainedDates,
   weekStart,
@@ -177,5 +180,62 @@ describe('rendimiento', () => {
     recentRecords(list, today)
     expect(performance.now() - t0).toBeLessThan(1000)
     expect(list).toHaveLength(40)
+  })
+})
+
+describe('series por músculo', () => {
+  const exercises = [
+    { id: 'banca', muscleGroup: 'Pecho' },
+    { id: 'remo', muscleGroup: 'Espalda' },
+    { id: 'pierna', muscleGroup: 'Pierna' },
+    { id: 'correr', muscleGroup: 'Cardio' },
+    { id: 'full', muscleGroup: 'Cuerpo completo' },
+  ]
+  const run = (
+    sets: ReturnType<typeof set>[],
+    sessions: ReturnType<typeof session>[],
+    days = 7,
+  ) => setsByMuscle(sets, sessions, exercises, addDays(TODAY, 1 - days), TODAY)
+
+  it('respeta el periodo (extremos incluidos) y no cuenta fechas futuras', () => {
+    const dates = ['2026-12-03', '2026-12-04', TODAY, '2026-12-11']
+    const sets = dates.map((d) => set(d, 'banca', 60, 8))
+    const sessions = dates.map((d) => session(d))
+    expect(run(sets, sessions).sets.Pecho).toBe(2)
+    expect(run(sets, sessions, 30).sets.Pecho).toBe(3)
+  })
+
+  it('ignora sesiones skipped, series sin sesión y series sin reps', () => {
+    const sets = [
+      set('2026-12-08', 'banca', 60, 8),
+      set('2026-12-09', 'remo', 40, 10),
+      set('2026-12-07', 'remo', 40, 10),
+      set(TODAY, 'remo', 40, 0),
+    ]
+    const sessions = [session('2026-12-08', 'partial'), session('2026-12-09', 'skipped'), session(TODAY)]
+    const out = run(sets, sessions)
+    expect(out.sets.Pecho).toBe(1)
+    expect(out.sets.Espalda).toBe(0)
+    expect(out.other).toBe(0)
+  })
+
+  it('ejercicio borrado, cardio y cuerpo completo van aparte', () => {
+    const sets = ['borrado', 'correr', 'full'].map((id) => set(TODAY, id, 0, 10))
+    const out = run(sets, [session(TODAY)])
+    expect(out.other).toBe(3)
+    expect(Object.values(out.sets).every((n) => n === 0)).toBe(true)
+  })
+
+  it('un grupo genérico suma en todos sus músculos', () => {
+    const out = run([set(TODAY, 'pierna', 100, 8)], [session(TODAY)])
+    expect(out.sets).toMatchObject({ Cuádriceps: 1, Femoral: 1, Glúteo: 1, Gemelo: 1, Pecho: 0 })
+    expect(musclesOf('brazos')).toEqual(['Bíceps', 'Tríceps'])
+    expect(musclesOf('ABS')).toEqual(['Abdomen'])
+    expect(musclesOf('Otros')).toEqual([])
+  })
+
+  it('niveles relativos al máximo', () => {
+    expect([0, 1, 6, 7, 13, 19, 24].map((n) => muscleLevel(n, 24))).toEqual([0, 1, 1, 2, 3, 4, 4])
+    expect(muscleLevel(0, 0)).toBe(0)
   })
 })
