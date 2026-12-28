@@ -6,10 +6,12 @@ import { requestPersistentStorage } from './data/db'
 import { setupNative } from './native'
 import { setupPwa } from './pwa'
 import { Toaster } from './ui/Toast'
+import { setupUpdates } from './updates'
 
 void requestPersistentStorage()
 setupPwa()
 setupNative()
+setupUpdates()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

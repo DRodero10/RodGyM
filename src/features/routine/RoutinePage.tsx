@@ -17,6 +17,7 @@ import { downloadFile } from './download'
 import { FirstUse } from './FirstUse'
 import { ImportRoutine } from './ImportRoutine'
 import { SplitEditor } from './SplitEditor'
+import { VersionInfo } from './VersionInfo'
 
 type Tab = 'dias' | 'split' | 'bloque'
 const TABS: [Tab, string][] = [
@@ -134,6 +135,7 @@ export function RoutinePage() {
           window.scrollTo(0, 0)
         }}
       />
+      <VersionInfo />
     </div>
   )
 }

@@ -5,6 +5,7 @@ import { useAction } from '../../ui/useAction'
 import { BackupZone } from './Backup'
 import { Button } from './controls'
 import { createDayTemplate } from './routineData'
+import { VersionInfo } from './VersionInfo'
 
 export function FirstUse({ onCreated, onImport }: { onCreated: (id: string) => void; onImport: () => void }) {
   const { busy, run } = useAction()
@@ -55,6 +56,7 @@ export function FirstUse({ onCreated, onImport }: { onCreated: (id: string) => v
         </Button>
       </Card>
       <BackupZone />
+      <VersionInfo />
     </div>
   )
 }

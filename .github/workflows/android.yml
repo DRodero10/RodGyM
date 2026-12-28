@@ -71,15 +71,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          notes="Último APK de main (compilación $GITHUB_RUN_NUMBER, commit ${GITHUB_SHA::7})."
+          # La app lee el marcador rodgym-version (src/updates.ts) para avisar de que hay un APK nuevo.
+          # versionCode y versionName son los mismos que pone android/app/build.gradle.
+          marker="$(jq -cn --argjson code "$GITHUB_RUN_NUMBER" --arg name "$(jq -r .version package.json)" '{versionCode: $code, versionName: $name}')"
+          notes="$(printf 'Último APK de main (compilación %s, commit %s).\n\nCambios: %s\nFecha: %s\n\n<!-- rodgym-version: %s -->' \
+            "$GITHUB_RUN_NUMBER" "${GITHUB_SHA::7}" "$(git log -1 --pretty=%s)" "$(git log -1 --format=%cs)" "$marker")"
           if gh release view ultima >/dev/null 2>&1; then
             # La etiqueta pasa al commit compilado y el APK anterior se sustituye.
             gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/ultima" -f sha="$GITHUB_SHA" -F force=true
             gh release upload ultima rodgym.apk --clobber
-            gh release edit ultima --prerelease --notes "$notes"
           else
-            gh release create ultima rodgym.apk --target "$GITHUB_SHA" --prerelease --title "Última versión" --notes "$notes"
+            gh release create ultima rodgym.apk --target "$GITHUB_SHA" --prerelease --title "Última versión" --notes "Publicando el APK…"
           fi
+          # Las notas se cambian al final: el marcador nunca anuncia un APK que aún no está subido.
+          gh release edit ultima --prerelease --notes "$notes"
 
       - name: Publicar la release de la versión
         if: startsWith(github.ref, 'refs/tags/v')

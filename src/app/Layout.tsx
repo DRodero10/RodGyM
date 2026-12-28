@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { todayStr } from '../lib/dates'
 import { BoltIcon, CalendarIcon, ChartIcon, ListIcon } from '../ui/icons'
+import { UpdateBanner } from '../ui/UpdateBanner'
 
 const tabs = [
   { to: '/', label: 'Calendario', Icon: CalendarIcon, end: true },
@@ -35,6 +36,8 @@ export function Layout() {
       {/* Fondo bajo la barra de estado translúcida de iOS */}
       <div aria-hidden className="tabbar fixed inset-x-0 top-0 z-10 h-[env(safe-area-inset-top)]" />
       <main className="min-w-0 flex-1 overflow-x-clip pt-[calc(1rem+env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(6.5rem+env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))]">
+        {/* Aviso de APK nuevo, encima de la pantalla principal. */}
+        {pathname === '/' && <UpdateBanner className="mb-4" />}
         <div ref={page} className="page">
           <Outlet />
         </div>
