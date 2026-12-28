@@ -6,7 +6,7 @@ import { Capacitor } from '@capacitor/core'
 
 export const RELEASE_API = 'https://api.github.com/repos/DRodero10/RodGyM/releases/tags/ultima'
 export const APK_URL = 'https://github.com/DRodero10/RodGyM/releases/download/ultima/rodgym.apk'
-export const CHECK_INTERVAL = 6 * 60 * 60 * 1000
+export const CHECK_INTERVAL = 15 * 60 * 1000
 export const TIMEOUT = 8000
 export const STORAGE_KEY = 'rodgym:actualizacion'
 
@@ -43,7 +43,7 @@ export function isNewer(remote: { versionCode: number }, installed: { versionCod
   return remote.versionCode > installed.versionCode
 }
 
-/** Como máximo una comprobación cada 6 h, salvo que se pida a mano. */
+/** Como máximo una comprobación cada 15 min, salvo que se pida a mano. */
 export function shouldCheck(lastCheck: number | null, now: number, force: boolean): boolean {
   // Una marca en el futuro (se cambió el reloj) no bloquea.
   return force || lastCheck === null || lastCheck > now || now - lastCheck >= CHECK_INTERVAL
@@ -104,7 +104,7 @@ export function createUpdater(deps: UpdaterDeps) {
     try {
       deps.storage().setItem(STORAGE_KEY, JSON.stringify(saved))
     } catch {
-      // Sin almacenamiento solo se pierde el límite de 6 h.
+      // Sin almacenamiento solo se pierde el límite de 15 min.
     }
   }
 
@@ -133,7 +133,7 @@ export function createUpdater(deps: UpdaterDeps) {
         signal: abort.signal,
       })
       if (!res.ok) {
-        // 403/429 es el límite de la API: se respeta esperando otras 6 h.
+        // 403/429 es el límite de la API: se respeta esperando otros 15 min.
         if (res.status === 403 || res.status === 429 || res.status === 404) save({ ...load(), lastCheck: deps.now() })
         return 'failed'
       }

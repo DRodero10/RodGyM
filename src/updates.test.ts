@@ -75,7 +75,11 @@ describe('isNewer y shouldCheck', () => {
     expect(isNewer({ versionCode: 9 }, { versionCode: 10 })).toBe(false)
   })
 
-  it('espera 6 h entre comprobaciones, salvo a mano', () => {
+  it('el intervalo es de 15 minutos', () => {
+    expect(CHECK_INTERVAL).toBe(15 * 60 * 1000)
+  })
+
+  it('espera 15 min entre comprobaciones, salvo a mano', () => {
     const now = 10 * CHECK_INTERVAL
     expect(shouldCheck(null, now, false)).toBe(true)
     expect(shouldCheck(now - CHECK_INTERVAL + 1, now, false)).toBe(false)
@@ -117,7 +121,7 @@ describe('en la app', () => {
     }
   })
 
-  it('al reanudar respeta las 6 h', async () => {
+  it('al reanudar respeta los 15 min', async () => {
     const { updater, deps, clock, resume } = setup()
     await updater.start()
     resume()
@@ -134,16 +138,20 @@ describe('en la app', () => {
     await updater.start()
     updater.dismiss()
     expect(updater.getState().update).toBeNull()
-    clock.now += CHECK_INTERVAL
-    resume()
-    await settle()
-    expect(updater.getState().update).toBeNull()
+    // Varias reanudaciones pasado el intervalo: comprueba, pero no vuelve a avisar.
+    for (const calls of [2, 3, 4]) {
+      clock.now += CHECK_INTERVAL
+      resume()
+      await settle()
+      expect(deps.fetch).toHaveBeenCalledTimes(calls)
+      expect(updater.getState().update).toBeNull()
+    }
 
-    // Reabrir antes de 6 h: sale de lo guardado, sin otra petición.
+    // Reabrir antes de 15 min: sale de lo guardado, sin otra petición.
     const reopened = createUpdater(deps)
     await reopened.start()
     expect(reopened.getState().update?.versionCode).toBe(12)
-    expect(deps.fetch).toHaveBeenCalledTimes(2)
+    expect(deps.fetch).toHaveBeenCalledTimes(4)
   })
 
   it('buscar a mano recupera el aviso pospuesto', async () => {
@@ -174,7 +182,7 @@ describe('en la app', () => {
     expect(reopened.getState().update).toBeNull()
   })
 
-  it.each([403, 429])('con %i no muestra nada y espera 6 h', async (status) => {
+  it.each([403, 429])('con %i no muestra nada y espera 15 min', async (status) => {
     const { updater, deps } = setup({ fetch: async () => response(status) })
     await updater.start()
     expect(updater.getState().update).toBeNull()

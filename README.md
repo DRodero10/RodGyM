@@ -33,7 +33,7 @@ Se publica con **GitHub Pages** y **tus datos se guardan solo en tu dispositivo*
 
 La app de Android guarda sus datos aparte de la web. Para pasarlos: en la web, **Rutina → Guardar copia completa**; en la app, **Rutina → Restaurar copia** y elige ese archivo. En la app, al guardar una copia se abre el menú de compartir: elige Drive, Archivos, etc.
 
-**Actualizaciones:** la app avisa sola en el calendario cuando hay una versión nueva (lo comprueba al abrirla o al volver a ella, como mucho cada 6 horas). Pulsa **Descargar**, se abre el navegador, baja el APK y ábrelo: se instala encima. También puedes mirarlo a mano en **Rutina → Buscar actualizaciones**, donde sale la versión instalada. Para comprobarlo, la app solo pide a GitHub los datos públicos de la release; no envía nada tuyo.
+**Actualizaciones:** la app avisa sola en el calendario cuando hay una versión nueva (lo comprueba al abrirla o al volver a ella, como mucho cada 15 minutos). Pulsa **Descargar**, se abre el navegador, baja el APK y ábrelo: se instala encima. También puedes mirarlo a mano en **Rutina → Buscar actualizaciones**, donde sale la versión instalada. Para comprobarlo, la app solo pide a GitHub los datos públicos de la release; no envía nada tuyo.
 
 Las actualizaciones **se instalan encima** y conservan los datos solo si están firmadas con la misma clave. Si Android dice que la app no se ha instalado porque entra en conflicto con la que ya hay, la firma es distinta: guarda una copia completa antes de desinstalar, porque al desinstalar se borran los datos.
 
