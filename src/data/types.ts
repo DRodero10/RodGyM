@@ -9,6 +9,9 @@ export type Weekday = 1 | 2 | 3 | 4 | 5 | 6 | 7
 export type Intensity = 'heavy' | 'moderate' | 'light'
 export type SessionStatus = 'done' | 'partial' | 'skipped'
 
+/** Cómo se decide qué toca: por día de la semana o siguiendo los tipos de día en orden. */
+export type PlanMode = 'weekly' | 'sequence'
+
 export type Goal = 'strength' | 'muscle' | 'fat_loss' | 'health'
 export type Level = 'beginner' | 'intermediate' | 'advanced'
 export type Equipment = 'full_gym' | 'dumbbells' | 'bodyweight'
@@ -27,6 +30,8 @@ export interface Profile {
   lastBackupAt?: string
   /** Primer día de uso (YYYY-MM-DD): los días anteriores no cuentan como planificados. */
   startDate?: DateStr
+  /** Modo de planificación; si falta, 'weekly'. */
+  planMode?: PlanMode
 }
 
 export interface Exercise {
@@ -106,6 +111,11 @@ export interface PlannedDay {
   dayTemplateId?: string | null
   intensity?: Intensity
   note?: string
+  /**
+   * true si la plantilla la puso "Aplazar al próximo día". Es un ajuste del modo semanal:
+   * el modo "en orden" lo ignora (ya corre los entrenos solo).
+   */
+  postponed?: boolean
 }
 
 export interface WorkoutSession {

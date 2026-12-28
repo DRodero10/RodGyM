@@ -1,6 +1,6 @@
 import type { DateStr, SetLog, WorkoutSession } from '../data/types'
 import { daysInMonth, makeDate } from './dates'
-import { resolveDay, type PlanData } from './plan'
+import { createResolver, type PlanData } from './plan'
 
 /** 1RM estimado (Epley): peso * (1 + reps / 30). */
 export function epley1RM(weightKg: number, reps: number): number {
@@ -70,12 +70,13 @@ export function monthProgress(
     }
   }
 
+  const resolve = createResolver({ ...plan, today })
   let planned = 0
   for (let d = 1; d <= total; d++) {
     const date = makeDate(year, month, d)
     if (date > end) break
     if (startDate && date < startDate) continue
-    if (resolveDay(date, plan).dayTemplateId !== null) planned++
+    if (resolve(date).dayTemplateId !== null) planned++
   }
 
   const trained = trainedDates.size

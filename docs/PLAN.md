@@ -110,11 +110,17 @@ day_template       id, name ("Pierna + ABS"), has_cardio
 template_exercise  id, day_template_id, exercise_id, order, sets, reps_min, reps_max, rir_target, rest_s
 weekly_split       weekday (1–7) → day_template_id (o descanso)
 training_block     id, start_date, weeks[{label: "Sube un poco", intensity_pattern}]
-planned_day        date, day_template_id, intensity (heavy|moderate|light), note   ← solo excepciones manuales
+planned_day        date, day_template_id, intensity (heavy|moderate|light), note, postponed   ← solo excepciones
 workout_session    id, date, day_template_id, status (done|partial|skipped), notes
 set_log            id, session_id, exercise_id, set_number, weight_kg, reps, rir
 cardio_log         id, session_id, minutes, km
 ```
+
+**Qué toca cada día** (`src/lib/plan.ts`): excepción de `planned_day` > modo > descanso. `profile.planMode` elige el modo:
+- `weekly` (por defecto): `weekly_split` por día de la semana. "Aplazar" escribe excepciones marcadas con `postponed`, sin salir de la semana.
+- `sequence`: el split solo dice qué días hay gimnasio; toca el tipo de día siguiente (por `order`) al de la última sesión hecha o a medias. Los días pasados sin sesión no avanzan; el futuro es una proyección. Ignora las excepciones `postponed`.
+
+`workout_session.day_template_id` es el entreno hecho de verdad: si se cambia el día, pasa al nuevo al apuntar una serie de él.
 
 Cálculos derivados (no se guardan):
 - **% cumplido a hoy** = días con sesión hecha / días planificados hasta hoy.

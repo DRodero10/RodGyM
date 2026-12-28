@@ -1,6 +1,6 @@
 import type { DateStr, DayTemplate, Intensity, SessionStatus, WorkoutSession } from '../../data/types'
 import { daysInMonth, makeDate, weekdayOf } from '../../lib/dates'
-import { resolveDay, type PlanData } from '../../lib/plan'
+import { createResolver, type PlanData } from '../../lib/plan'
 
 export interface DayCell {
   date: DateStr
@@ -43,6 +43,7 @@ export function buildMonthGrid(
     const prev = byDate.get(s.date)
     if (!prev || PRIORITY[s.status] > PRIORITY[prev]) byDate.set(s.date, s.status)
   }
+  const resolve = createResolver({ ...plan, today })
   const names = new Map(templates.map((t) => [t.id, t.name]))
 
   const total = daysInMonth(year, month)
@@ -51,7 +52,7 @@ export function buildMonthGrid(
 
   for (let day = 1; day <= total; day++) {
     const date = makeDate(year, month, day)
-    const r = resolveDay(date, plan)
+    const r = resolve(date)
     const isFuture = date > today
     let status: SessionStatus | null = byDate.get(date) ?? null
     const isBeforeStart = !!startDate && date < startDate

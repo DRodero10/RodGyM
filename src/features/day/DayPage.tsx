@@ -3,22 +3,19 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../data/db'
 import type { DateStr, SessionStatus } from '../../data/types'
-import { addDays, formatLong, todayStr } from '../../lib/dates'
-import { resolveDay } from '../../lib/plan'
+import { addDays, formatLong, todayStr, weekdayOf } from '../../lib/dates'
+import { createResolver, resolveDay } from '../../lib/plan'
+import { planPostpone } from '../../lib/postpone'
+import { loadPlan } from '../../data/planData'
 import { runSafe } from '../../lib/runSafe'
 import { Card } from '../../ui/Card'
 import { Chip, intensityLabel } from '../../ui/Chip'
 import { Loading } from '../../ui/Loading'
 import { listDayTemplates } from '../routine/routineData'
+import { DayActions } from './DayActions'
 import { ExerciseCard } from './ExerciseCard'
 import { parseNum, rirText } from './dayLogic'
-import {
-  loadHistory,
-  removeDayException,
-  saveCardio,
-  setDayException,
-  toggleSessionStatus,
-} from './sessionRepo'
+import { busyDates, loadHistory, saveCardio, toggleSessionStatus } from './sessionRepo'
 
 const STATUSES: { value: SessionStatus; label: string }[] = [
   { value: 'done', label: 'Hecho' },
@@ -83,45 +80,24 @@ function Cardio({ date, templateId, minutes, km }: { date: string; templateId: s
   )
 }
 
-/** Deshace "Entrenar igualmente" (o cualquier cambio de plantilla del día). */
-function UndoException({ date, toRest, hasHistory }: { date: string; toRest: boolean; hasHistory: boolean }) {
-  const [confirming, setConfirming] = useState(false)
-  const label = toRest ? 'Volver a descanso' : 'Quitar cambio'
-  const remove = () => runSafe(() => removeDayException(date), 'No se pudo cambiar el día')
-  const btn = 'min-h-11 rounded-xl border px-4 text-sm font-semibold'
-  if (!confirming) {
-    return (
-      <button type="button" onClick={() => (hasHistory ? setConfirming(true) : void remove())} className={`${btn} mt-3 border-line text-muted`}>
-        {label}
-      </button>
-    )
-  }
-  return (
-    <div role="alertdialog" aria-label={label} className="animate-fade-in mt-3 rounded-xl border border-line p-3">
-      <p className="text-sm">Lo registrado este día se conserva en tu historial. ¿{label}?</p>
-      <div className="mt-2 flex flex-wrap gap-2">
-        <button type="button" onClick={() => setConfirming(false)} className={`${btn} border-line`}>Cancelar</button>
-        <button type="button" onClick={remove} className={`${btn} border-accent bg-accent text-accent-fg`}>Sí, {label.toLowerCase()}</button>
-      </div>
-    </div>
-  )
-}
-
 async function loadDay(fecha: DateStr) {
-  const [weeklySplit, plannedDays, trainingBlocks, templates, exercises] = await Promise.all([
-    db.weeklySplit.toArray(),
-    db.plannedDays.toArray(),
-    db.trainingBlocks.toArray(),
+  const today = todayStr()
+  const [{ plan, startDate }, templates, exercises] = await Promise.all([
+    loadPlan(db, today),
     listDayTemplates(db),
     db.exercises.toArray(),
   ])
-  const resolved = resolveDay(fecha, { weeklySplit, plannedDays, trainingBlocks, dayTemplates: templates })
+  const resolved = resolveDay(fecha, plan)
   const template = templates.find((t) => t.id === resolved.dayTemplateId)
-  // ¿La plantilla viene de un cambio manual? Y qué tocaría sin él.
-  const override = plannedDays.find((p) => p.date === fecha)?.dayTemplateId
-  const overridden = !!override && override === resolved.dayTemplateId
-  const restWithoutOverride =
-    resolveDay(fecha, { weeklySplit, plannedDays: [], trainingBlocks, dayTemplates: templates }).dayTemplateId === null
+  const weekly = plan.mode !== 'sequence'
+  // ¿Hay un cambio de entreno en esta fecha? Y qué tocaría sin él.
+  const exception = plan.plannedDays.find((p) => p.date === fecha)
+  const override = exception?.dayTemplateId
+  const overridden =
+    override !== undefined &&
+    (override === null || templates.some((t) => t.id === override)) &&
+    (weekly || !exception?.postponed)
+  const base = createResolver({ ...plan, plannedDays: plan.plannedDays.filter((p) => p.date !== fecha) })(fecha).dayTemplateId
   const known = new Set(exercises.map((e) => e.id))
   const tes = template
     ? (await db.templateExercises.where('dayTemplateId').equals(template.id).toArray())
@@ -132,7 +108,22 @@ async function loadDay(fecha: DateStr) {
   const logs = session ? await db.setLogs.where('sessionId').equals(session.id).toArray() : []
   const cardio = session ? await db.cardioLogs.where('sessionId').equals(session.id).first() : undefined
   const history = await loadHistory(tes.map((t) => t.exerciseId), fecha)
-  return { fecha, resolved, templates, exercises, template, tes, session, logs, cardio, history, overridden, restWithoutOverride }
+  const postpone =
+    weekly && fecha <= today
+      ? planPostpone(fecha, today, plan, await busyDates(fecha, addDays(fecha, 7 - weekdayOf(fecha))), startDate)
+      : null
+  // En orden: un día de gimnasio sin entrenar no se pierde, se corre al siguiente.
+  const carried =
+    !weekly &&
+    !!template &&
+    !overridden &&
+    (fecha < today ? !session || session.status === 'skipped' : fecha === today && session?.status === 'skipped') &&
+    (!startDate || fecha >= startDate)
+  const postponedAway = weekly && !!exception?.postponed && override === null
+  return {
+    fecha, resolved, templates, exercises, template, tes, session, logs, cardio, history,
+    weekly, overridden, base, postpone, carried, postponedAway,
+  }
 }
 
 type DayData = Awaited<ReturnType<typeof loadDay>>
@@ -212,6 +203,27 @@ function DayContent({ data }: { data: DayData }) {
     </Card>
   )
 
+  // Aviso antes de cambiar de entreno si ya hay algo apuntado.
+  const loggedName = data.templates.find((t) => t.id === session?.dayTemplateId)?.name
+  const recorded =
+    logs.length > 0
+      ? `Ya has apuntado series${loggedName ? ` de ${loggedName}` : ''}`
+      : cardio
+        ? 'Ya has apuntado cardio'
+        : null
+  const actions = (
+    <DayActions
+      date={fecha}
+      templates={data.templates}
+      current={template?.id ?? null}
+      base={data.base}
+      weekly={data.weekly}
+      overridden={data.overridden}
+      recorded={recorded}
+      postpone={data.postpone}
+    />
+  )
+
   if (!template) {
     return (
       <>
@@ -227,14 +239,9 @@ function DayContent({ data }: { data: DayData }) {
         <Card>
           <h2 className="text-2xl font-bold">Descanso</h2>
           <p className="mt-1 text-muted">{isToday ? 'Hoy no toca entrenar.' : 'Este día es de descanso.'}</p>
-          <p className="mt-4 text-sm text-muted">¿Quieres entrenar igualmente? Elige un tipo de día:</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {data.templates.map((t) => (
-              <button key={t.id} type="button" onClick={() => runSafe(() => setDayException(fecha, t.id), 'No se pudo cambiar el día')} className="min-h-11 max-w-full min-w-0 rounded-full border border-line px-4 py-1 text-sm font-medium [overflow-wrap:anywhere]">
-                {t.name}
-              </button>
-            ))}
-          </div>
+          {data.postponedAway && <p className="mt-1 text-sm text-muted">Aplazaste el entreno de este día.</p>}
+          <p className="mt-4 text-sm text-muted">¿Quieres entrenar igualmente? Elige qué vas a hacer.</p>
+          {actions}
         </Card>
       </>
     )
@@ -250,6 +257,7 @@ function DayContent({ data }: { data: DayData }) {
     g.items.push(te)
   }
   const rir = rirText(tes)
+  const otherSets = logs.filter((l) => !tes.some((te) => te.exerciseId === l.exerciseId)).length
 
   return (
     <>
@@ -258,8 +266,12 @@ function DayContent({ data }: { data: DayData }) {
         {resolved.intensity && <Chip variant={resolved.intensity} className="px-3 py-1 text-sm font-semibold">{intensityLabel[resolved.intensity]}</Chip>}
         <h2 className="mt-3 max-w-full text-3xl font-bold [overflow-wrap:anywhere]">{template.name}</h2>
         <p className="mt-1 text-muted">{tes.length} {tes.length === 1 ? 'ejercicio' : 'ejercicios'}{rir ? ` · ${rir}` : ''}</p>
-        {data.overridden && (
-          <UndoException date={fecha} toRest={data.restWithoutOverride} hasHistory={logs.length > 0 || !!cardio} />
+        {data.carried && <p className="mt-2 text-sm text-muted">Se ha pasado al próximo día de gimnasio.</p>}
+        {actions}
+        {otherSets > 0 && (
+          <p className="mt-3 text-sm text-muted">
+            Además, este día tiene {otherSets} {otherSets === 1 ? 'serie' : 'series'} de otros ejercicios. Se {otherSets === 1 ? 'conserva' : 'conservan'} en tu historial.
+          </p>
         )}
 
         {tes.length === 0 && <p className="mt-4 text-sm text-muted">Este día aún no tiene ejercicios.</p>}

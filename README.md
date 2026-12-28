@@ -13,6 +13,13 @@ Se publica con **GitHub Pages** y **tus datos se guardan solo en tu dispositivo*
 > Estado: **Fases 0–3 hechas** (base, rutina manual, calendario y registro del día). Pendiente: planificador automático, progreso y copias de seguridad.
 > El plan completo está en [`docs/PLAN.md`](docs/PLAN.md).
 
+## Si no puedes ir un día
+
+- **Cambiar entreno** (en la vista de cualquier día): elige qué tipo de día haces esa fecha, o Descanso. Solo cambia ese día; **Volver al plan** lo deshace. Lo ya apuntado se conserva en el historial.
+- **Modo de planificación** (**Rutina → Semana**):
+  - **Por días de la semana** (por defecto): cada día tiene su entreno. En un día sin entrenar, de esta semana, **Aplazar al próximo día** lo pasa a hoy (o a mañana si es el de hoy) y corre los siguientes hasta un día de descanso. Si no queda descanso antes del domingo, el último se pierde y se avisa. Se puede deshacer.
+  - **En orden**: toca el siguiente tipo de día al último que hiciste. Si fallas, pasa al próximo día de gimnasio. El orden es el de la pestaña **Días**; la semana solo marca qué días vas.
+
 ## Instalar en Android
 
 1. Descarga **`rodgym.apk`** desde [Releases](https://github.com/DRodero10/RodGyM/releases) (la release *Última versión* es la de `main`; las `v*`, las numeradas).

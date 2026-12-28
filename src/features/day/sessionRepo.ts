@@ -2,11 +2,15 @@ import { db as defaultDb, newId, type RodGymDB } from '../../data/db'
 import type {
   CardioLog,
   DateStr,
+  PlannedDay,
   SessionStatus,
   SetLog,
   WorkoutSession,
 } from '../../data/types'
+import { loadPlan } from '../../data/planData'
 import { bestMarks, type BestMarks } from '../../lib/calc'
+import { addDays, weekdayOf } from '../../lib/dates'
+import { planPostpone, type PostponePlan } from '../../lib/postpone'
 
 /** Estado automático: todas las series objetivo hechas → done; alguna → partial; ninguna → null. */
 export function computeAutoStatus(completedSets: number, targetSets: number): SessionStatus | null {
@@ -64,6 +68,27 @@ async function countSets(session: WorkoutSession, db: RodGymDB) {
   return { target, completed }
 }
 
+/**
+ * La sesión está ligada a la fecha; su `dayTemplateId` es el entreno que se hizo de verdad
+ * (el que usa el estado automático y el modo en orden). Lo cambia a `dayTemplateId` si existe.
+ */
+async function pointSession(session: WorkoutSession, dayTemplateId: string | null, db: RodGymDB): Promise<void> {
+  if (!dayTemplateId || session.dayTemplateId === dayTemplateId) return
+  if (!(await db.dayTemplates.get(dayTemplateId))) return
+  await db.workoutSessions.update(session.id, { dayTemplateId })
+}
+
+/** Series registradas en la sesión que son de ejercicios de la plantilla. */
+async function setsOf(session: WorkoutSession, dayTemplateId: string, db: RodGymDB): Promise<number> {
+  const tes = await db.templateExercises.where('dayTemplateId').equals(dayTemplateId).toArray()
+  const ids = new Set(tes.map((t) => t.exerciseId))
+  return db.setLogs
+    .where('sessionId')
+    .equals(session.id)
+    .filter((l) => ids.has(l.exerciseId))
+    .count()
+}
+
 /** Recalcula el estado de la sesión salvo que sea manual. */
 export async function recomputeStatus(sessionId: string, db: RodGymDB = defaultDb): Promise<void> {
   const session: WorkoutSession | undefined = await db.workoutSessions.get(sessionId)
@@ -91,6 +116,8 @@ export async function saveSet(input: SaveSetInput, db: RodGymDB = defaultDb): Pr
   // En una transacción: dos pulsaciones seguidas no crean la serie dos veces.
   return db.transaction('rw', [db.workoutSessions, db.dayTemplates, db.templateExercises, db.setLogs], async () => {
     const session = await getOrCreateSession(input.date, input.dayTemplateId, db)
+    // Si el día se cambió de plantilla, al apuntar una serie la sesión pasa a la nueva.
+    await pointSession(session, input.dayTemplateId, db)
     const existing = await findSetLogs(session.id, input.exerciseId, input.setNumber, db).first()
     const log: SetLog = {
       id: existing?.id ?? newId(),
@@ -141,7 +168,28 @@ async function settleSession(sessionId: string, db: RodGymDB): Promise<void> {
   const session: WorkoutSession | undefined = await db.workoutSessions.get(sessionId)
   if (!session) return
   if (!session.statusManual && (await hasNoData(session, db))) await db.workoutSessions.delete(session.id)
-  else await recomputeStatus(session.id, db)
+  else {
+    await repointByLogs(session, db)
+    await recomputeStatus(session.id, db)
+  }
+}
+
+/**
+ * Si no queda ninguna serie de la plantilla de la sesión pero sí de otras (se probó otro
+ * entreno y se borró), la sesión vuelve a la plantilla con más series.
+ */
+async function repointByLogs(session: WorkoutSession, db: RodGymDB): Promise<void> {
+  if (session.dayTemplateId && (await setsOf(session, session.dayTemplateId, db)) > 0) return
+  const logs = await db.setLogs.where('sessionId').equals(session.id).toArray()
+  if (logs.length === 0) return
+  const tes = await db.templateExercises.where('exerciseId').anyOf(logs.map((l) => l.exerciseId)).toArray()
+  const count = new Map<string, number>()
+  for (const te of tes) {
+    const n = logs.filter((l) => l.exerciseId === te.exerciseId).length
+    count.set(te.dayTemplateId, (count.get(te.dayTemplateId) ?? 0) + n)
+  }
+  const best = [...count].sort((a, b) => b[1] - a[1])[0]
+  if (best) await db.workoutSessions.update(session.id, { dayTemplateId: best[0] })
 }
 
 /** Fija el estado a mano (queda marcado como manual). Crea la sesión si no existe. */
@@ -152,6 +200,8 @@ export async function setSessionStatus(
   db: RodGymDB = defaultDb,
 ): Promise<void> {
   const session = await getOrCreateSession(date, dayTemplateId, db)
+  // Marcar "hecho" o "a medias" es decir que se hizo el entreno que se está viendo.
+  if (status !== 'skipped') await pointSession(session, dayTemplateId, db)
   await db.workoutSessions.update(session.id, { status, statusManual: true })
 }
 
@@ -256,28 +306,123 @@ export async function saveCardio(
   )
 }
 
-/** Excepción manual: ese día se entrena `dayTemplateId` (p. ej. un día de descanso). */
+/**
+ * Ajusta la sesión de un día al cambiar su entreno. Las series y el cardio nunca se borran.
+ * Sin datos: un estado "hecho"/"a medias" marcado a mano pasa al entreno nuevo; lo demás
+ * se borra. Con series: solo cambia de plantilla si hay más series de la nueva que de la
+ * actual (si no, sigue valiendo lo que se hizo hasta que se apunte una serie nueva).
+ */
+async function syncSession(date: DateStr, dayTemplateId: string | null, db: RodGymDB): Promise<void> {
+  const session = await getSession(date, db)
+  if (!session) return
+  if (await hasNoData(session, db)) {
+    if (dayTemplateId && session.statusManual && session.status !== 'skipped') {
+      await db.workoutSessions.update(session.id, { dayTemplateId })
+    } else await db.workoutSessions.delete(session.id)
+    return
+  }
+  if (!dayTemplateId || dayTemplateId === session.dayTemplateId) return
+  const current = session.dayTemplateId ? await setsOf(session, session.dayTemplateId, db) : 0
+  if ((await setsOf(session, dayTemplateId, db)) > current) {
+    await db.workoutSessions.update(session.id, { dayTemplateId })
+    await recomputeStatus(session.id, db)
+  }
+}
+
+/** "Cambiar entreno": ese día toca `dayTemplateId` (null = descanso), solo en esa fecha. */
 export async function setDayException(
   date: DateStr,
   dayTemplateId: string | null,
   db: RodGymDB = defaultDb,
 ): Promise<void> {
-  const existing = await db.plannedDays.get(date)
-  await db.plannedDays.put({ ...existing, date, dayTemplateId })
+  await db.transaction(
+    'rw',
+    [db.plannedDays, db.workoutSessions, db.setLogs, db.cardioLogs, db.templateExercises],
+    async () => {
+      const { postponed: _was, ...existing } = (await db.plannedDays.get(date)) ?? { date }
+      await db.plannedDays.put({ ...existing, date, dayTemplateId })
+      await syncSession(date, dayTemplateId, db)
+    },
+  )
 }
 
 /**
- * Quita el cambio de plantilla de un día (vuelve a mandar el split). El historial (series,
- * cardio, notas) se conserva; una sesión que solo tenía estado se borra.
+ * "Volver al plan": quita el cambio de entreno de un día. El historial (series, cardio,
+ * notas) se conserva; una sesión que solo tenía estado se borra.
  */
 export async function removeDayException(date: DateStr, db: RodGymDB = defaultDb): Promise<void> {
-  await db.transaction('rw', [db.plannedDays, db.workoutSessions, db.setLogs, db.cardioLogs], async () => {
-    const existing = await db.plannedDays.get(date)
-    if (!existing) return
-    const { dayTemplateId: _gone, ...rest } = existing
-    if (rest.intensity === undefined && !rest.note) await db.plannedDays.delete(date)
-    else await db.plannedDays.put(rest)
+  await db.transaction(
+    'rw',
+    [db.plannedDays, db.workoutSessions, db.setLogs, db.cardioLogs, db.templateExercises],
+    async () => {
+      const existing = await db.plannedDays.get(date)
+      if (!existing) return
+      const { dayTemplateId: _gone, postponed: _was, ...rest } = existing
+      if (rest.intensity === undefined && !rest.note) await db.plannedDays.delete(date)
+      else await db.plannedDays.put(rest)
+      const session = await getSession(date, db)
+      if (!session) return
+      if (await hasNoData(session, db)) await db.workoutSessions.delete(session.id)
+      else {
+        await repointByLogs(session, db)
+        await recomputeStatus(session.id, db)
+      }
+    },
+  )
+}
+
+/** Días entre `from` y `to` con algo registrado. Un "No entrené" sin más datos no cuenta. */
+export async function busyDates(from: DateStr, to: DateStr, db: RodGymDB = defaultDb): Promise<Set<DateStr>> {
+  const busy = new Set<DateStr>()
+  for (const s of await db.workoutSessions.where('date').between(from, to, true, true).toArray()) {
+    if (s.status !== 'skipped' || !(await hasNoData(s, db))) busy.add(s.date)
+  }
+  return busy
+}
+
+/** Lo necesario para deshacer un aplazamiento. */
+export interface PostponeUndo {
+  /** Excepción que había en cada fecha tocada (undefined = ninguna). */
+  plannedDays: { date: DateStr; previous: PlannedDay | undefined }[]
+  /** "No entrené" (sin datos) del día aplazado, que se quitó. */
+  session?: WorkoutSession
+}
+
+/** Aplaza el entreno de `date` (ver `planPostpone`). null si no se puede. */
+export async function postponeDay(
+  date: DateStr,
+  today: DateStr,
+  db: RodGymDB = defaultDb,
+): Promise<{ plan: PostponePlan; undo: PostponeUndo } | null> {
+  return db.transaction('rw', db.tables, async () => {
+    const { plan: data, startDate } = await loadPlan(db, today)
+    const busy = await busyDates(date, addDays(date, 7 - weekdayOf(date)), db)
+    const plan = planPostpone(date, today, data, busy, startDate)
+    if (!plan) return null
+    const undo: PostponeUndo = { plannedDays: [] }
+    for (const move of plan.moves) {
+      const previous = await db.plannedDays.get(move.date)
+      undo.plannedDays.push({ date: move.date, previous })
+      await db.plannedDays.put({ ...previous, date: move.date, dayTemplateId: move.dayTemplateId, postponed: true })
+    }
     const session = await getSession(date, db)
-    if (session && (await hasNoData(session, db))) await db.workoutSessions.delete(session.id)
+    if (session) {
+      undo.session = session
+      await db.workoutSessions.delete(session.id)
+    }
+    return { plan, undo }
+  })
+}
+
+/** Restaura exactamente las excepciones que había antes de aplazar. */
+export async function undoPostpone(undo: PostponeUndo, db: RodGymDB = defaultDb): Promise<void> {
+  await db.transaction('rw', [db.plannedDays, db.workoutSessions], async () => {
+    for (const { date, previous } of undo.plannedDays) {
+      if (previous) await db.plannedDays.put(previous)
+      else await db.plannedDays.delete(date)
+    }
+    const { session } = undo
+    // Si entretanto se registró algo ese día, manda lo nuevo.
+    if (session && !(await getSession(session.date, db))) await db.workoutSessions.put(session)
   })
 }

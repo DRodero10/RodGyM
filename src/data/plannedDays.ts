@@ -9,7 +9,7 @@ export async function pruneDanglingExceptions(db: RodGymDB): Promise<void> {
   const ids = new Set((await db.dayTemplates.toArray()).map((t) => t.id))
   for (const p of await db.plannedDays.toArray()) {
     if (!p.dayTemplateId || ids.has(p.dayTemplateId)) continue
-    const { dayTemplateId: _gone, ...rest } = p
+    const { dayTemplateId: _gone, postponed: _was, ...rest } = p
     if (rest.intensity === undefined && !rest.note) await db.plannedDays.delete(p.date)
     else await db.plannedDays.put(rest)
   }

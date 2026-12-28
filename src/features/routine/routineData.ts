@@ -6,11 +6,13 @@ import type {
   DayTemplate,
   Exercise,
   Intensity,
+  PlanMode,
   TemplateExercise,
   TrainingBlock,
   Weekday,
 } from '../../data/types'
 import { addDays, todayStr } from '../../lib/dates'
+import { sortTemplates } from '../../lib/plan'
 import { buildBlockWeeks, nextBlockName } from '../../data/seed'
 import { MAX_NAME, nameKey, uniqueName } from '../../data/routineFile'
 import { ensureStartDate } from '../../data/profile'
@@ -81,12 +83,7 @@ export async function createDayTemplate(db: RodGymDB, name: string): Promise<Day
   return t
 }
 
-/** Ordena por `order` y luego por nombre. */
-export function sortTemplates<T extends { order?: number; name: string }>(list: T[]): T[] {
-  return list
-    .slice()
-    .sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9) || a.name.localeCompare(b.name, 'es'))
-}
+export { sortTemplates }
 
 export async function listDayTemplates(db: RodGymDB): Promise<DayTemplate[]> {
   return sortTemplates(await db.dayTemplates.toArray())
@@ -211,6 +208,13 @@ export async function setSplitDay(
   dayTemplateId: string | null,
 ): Promise<void> {
   await db.weeklySplit.put({ weekday, dayTemplateId })
+}
+
+export async function setPlanMode(db: RodGymDB, planMode: PlanMode): Promise<void> {
+  await db.transaction('rw', db.profile, async () => {
+    const profile = await db.profile.get('me')
+    await db.profile.put({ ...(profile ?? { id: 'me', units: 'kg' as const }), planMode })
+  })
 }
 
 /** Rota la intensidad de un día de una semana del bloque. */

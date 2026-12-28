@@ -10,6 +10,7 @@ import { daysInMonth, makeDate, monthName, parseDate, todayStr } from '../../lib
 import { monthProgress } from '../../lib/calc'
 import { buildMonthGrid, parseMonthParam, type DayCell } from './grid'
 import type { Intensity, SessionStatus } from '../../data/types'
+import { loadPlan } from '../../data/planData'
 
 const WEEKDAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
 
@@ -85,29 +86,19 @@ export function CalendarPage() {
   const last = makeDate(year, month, daysInMonth(year, month))
 
   const data = useLiveQuery(async () => {
-    const [weeklySplit, plannedDays, trainingBlocks, dayTemplates, sessions, profile] = await Promise.all([
-      db.weeklySplit.toArray(),
-      db.plannedDays.toArray(),
-      db.trainingBlocks.toArray(),
-      db.dayTemplates.toArray(),
+    const [{ plan, startDate }, sessions] = await Promise.all([
+      loadPlan(db, today),
       db.workoutSessions.where('date').between(first, last, true, true).toArray(),
-      db.profile.get('me'),
     ])
-    return { year, month, weeklySplit, plannedDays, trainingBlocks, dayTemplates, sessions, startDate: profile?.startDate }
-  }, [first, last])
+    return { year, month, plan, sessions, startDate }
+  }, [first, last, today])
 
   const view = useMemo(() => {
     if (!data) return null
     // Mientras llega el mes nuevo, useLiveQuery conserva el anterior: se sigue pintando ese entero.
-    const { year, month } = data
-    const plan = {
-      weeklySplit: data.weeklySplit,
-      plannedDays: data.plannedDays,
-      trainingBlocks: data.trainingBlocks,
-      dayTemplates: data.dayTemplates,
-    }
+    const { year, month, plan } = data
     return {
-      grid: buildMonthGrid(year, month, today, plan, data.dayTemplates, data.sessions, data.startDate),
+      grid: buildMonthGrid(year, month, today, plan, plan.dayTemplates, data.sessions, data.startDate),
       progress: monthProgress(year, month, today, plan, data.sessions, data.startDate),
     }
   }, [data, today])
@@ -120,7 +111,7 @@ export function CalendarPage() {
 
   if (!data || !view) return <Loading />
 
-  if (data.dayTemplates.length === 0) {
+  if (data.plan.dayTemplates.length === 0) {
     return (
       <Card className="mt-4 text-center">
         <h1 className="text-xl font-semibold">Aún no tienes rutina</h1>

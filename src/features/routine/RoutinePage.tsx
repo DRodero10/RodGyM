@@ -16,6 +16,7 @@ import { Button } from './controls'
 import { downloadFile } from './download'
 import { FirstUse } from './FirstUse'
 import { ImportRoutine } from './ImportRoutine'
+import { PlanModeCard } from './PlanModeCard'
 import { SplitEditor } from './SplitEditor'
 import { VersionInfo } from './VersionInfo'
 
@@ -125,7 +126,12 @@ export function RoutinePage() {
         ))}
       </div>
       {tab === 'dias' && <DayList onOpen={setEditing} />}
-      {tab === 'split' && <SplitEditor />}
+      {tab === 'split' && (
+        <>
+          <PlanModeCard />
+          <SplitEditor />
+        </>
+      )}
       {tab === 'bloque' && <BlockEditor />}
       <BackupZone
         onRestored={() => {

@@ -102,8 +102,9 @@ export function DayList({ onOpen }: { onOpen: (id: string) => void }) {
           aria-label="Nombre del nuevo tipo de día"
           aria-invalid={duplicate}
           maxLength={MAX_NAME}
+          className="min-w-0 flex-1"
         />
-        <Button kind="primary" disabled={busy || duplicate} onClick={(e) => e.currentTarget.form?.requestSubmit()}>
+        <Button kind="primary" className="shrink-0 whitespace-nowrap" disabled={busy || duplicate} onClick={(e) => e.currentTarget.form?.requestSubmit()}>
           Crear
         </Button>
       </form>

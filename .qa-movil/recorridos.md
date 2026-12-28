@@ -23,8 +23,8 @@ Ruta base: `http://localhost:4173/RodGyM/`. Empieza siempre con los datos del na
 - Ficheros: vite.config.ts, index.html, src/pwa.ts, public/
 
 ## 5. Cardio y día de descanso
-- Pasos: en un día con "+ run", tocar Minutos y salir sin escribir; escribir minutos y km; vaciarlos. Rutina → Semana → poner hoy en Descanso → Hoy → "entrenar igualmente" eligiendo un día → registrar una serie → "Volver a descanso".
-- Esperado: tocar sin escribir no marca el día; los valores se guardan y se borran; "Volver a descanso" pide confirmación y conserva el historial.
+- Pasos: en un día con "+ run", tocar Minutos y salir sin escribir; escribir minutos y km; vaciarlos. Rutina → Semana → poner hoy en Descanso → Hoy → "Cambiar entreno" eligiendo un día → registrar una serie → "Volver al plan".
+- Esperado: tocar sin escribir no marca el día; los valores se guardan y se borran; "Volver al plan" pide confirmación y conserva el historial.
 - Ficheros: src/features/day/DayPage.tsx, src/features/day/sessionRepo.ts
 
 ## 6. Navegar entre días y meses
