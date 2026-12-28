@@ -15,7 +15,9 @@ export async function downloadBackup(): Promise<void> {
   const today = todayStr()
   const profile = await db.profile.get('me')
   await db.profile.put({ ...(profile ?? { id: 'me', units: 'kg' as const }), lastBackupAt: today })
-  downloadFile(`rodgym-copia-${today}.json`, await exportJson(db))
+  const saved = await downloadFile(`rodgym-copia-${today}.json`, await exportJson(db))
+  // Si se cierra el menú de compartir no hay copia: se conserva la fecha anterior.
+  if (!saved) await db.profile.update('me', { lastBackupAt: profile?.lastBackupAt })
 }
 
 /** Zona "Copia de seguridad": guardar o restaurar todos los datos. */

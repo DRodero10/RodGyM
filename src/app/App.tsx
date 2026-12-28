@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { HashRouter, Navigate, Route, Routes } from 'react-router'
 import { ErrorBoundary } from './ErrorBoundary'
 import { Layout } from './Layout'
@@ -6,6 +7,7 @@ import { DayPage } from '../features/day/DayPage'
 import { RoutinePage } from '../features/routine/RoutinePage'
 import { ProgressPage } from '../features/progress/ProgressPage'
 import { todayStr } from '../lib/dates'
+import { hideSplash } from '../native'
 
 /** /hoy redirige a /dia/<fecha de hoy>. */
 function TodayRedirect() {
@@ -13,6 +15,9 @@ function TodayRedirect() {
 }
 
 export function App() {
+  // La app ya está montada: se quita la pantalla de carga de Android.
+  useEffect(hideSplash, [])
+
   return (
     <HashRouter>
       <ErrorBoundary>

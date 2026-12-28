@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core'
 import { registerSW } from 'virtual:pwa-register'
 import { dismissToast, getToasts, toast } from './ui/toastStore'
 
@@ -14,6 +15,9 @@ const UPDATED = 'La app se ha actualizado'
  * las demás avisan y esperan, para no perder lo que haya a medio escribir.
  */
 export function setupPwa(): void {
+  // En la app Android las versiones nuevas llegan con el APK.
+  if (Capacitor.isNativePlatform()) return
+
   let registration: ServiceWorkerRegistration | undefined
   /** Se ha pulsado "Actualizar" en esta pestaña. */
   let updating = false

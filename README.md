@@ -13,6 +13,16 @@ Se publica con **GitHub Pages** y **tus datos se guardan solo en tu dispositivo*
 > Estado: **Fases 0–3 hechas** (base, rutina manual, calendario y registro del día). Pendiente: planificador automático, progreso y copias de seguridad.
 > El plan completo está en [`docs/PLAN.md`](docs/PLAN.md).
 
+## Instalar en Android
+
+1. Descarga **`rodgym.apk`** desde [Releases](https://github.com/DRodero10/RodGyM/releases) (la release *Última versión* es la de `main`; las `v*`, las numeradas).
+2. Ábrelo en el móvil. Android pedirá permitir **instalar apps de origen desconocido** a la app desde la que lo abres (navegador o gestor de archivos): acéptalo.
+3. Instala y abre RodGyM.
+
+La app de Android guarda sus datos aparte de la web. Para pasarlos: en la web, **Rutina → Guardar copia completa**; en la app, **Rutina → Restaurar copia** y elige ese archivo. En la app, al guardar una copia se abre el menú de compartir: elige Drive, Archivos, etc.
+
+Las actualizaciones **se instalan encima** y conservan los datos solo si están firmadas con la misma clave. Si Android dice que la app no se ha instalado porque entra en conflicto con la que ya hay, la firma es distinta: guarda una copia completa antes de desinstalar, porque al desinstalar se borran los datos.
+
 ## Pasar tu rutina con una IA
 
 ¿Tienes tu rutina en unas notas, una foto o un PDF? Pídele a una IA (ChatGPT, Claude, Gemini…) que la convierta al formato de RodGyM y pásala a la app con **Rutina → Importar rutina**.
@@ -31,3 +41,21 @@ npm run preview  # servir el build en local
 ```
 
 Se publica en GitHub Pages con GitHub Actions al hacer push a `main` (activa Pages con "GitHub Actions" como origen).
+
+### Android (Capacitor)
+
+```bash
+npm run build:android   # web en dist-android/ (sin service worker) y copia al proyecto android/
+npx cap open android    # abrir en Android Studio (para compilar hacen falta Java 21 y el SDK de Android)
+```
+
+El workflow [`android.yml`](.github/workflows/android.yml) compila el APK en cada push a `main` y en las etiquetas `v*`, y lo publica en Releases. La versión es la de `package.json`.
+
+Para firmar siempre con la misma clave, crea un keystore una sola vez, **guárdalo en un sitio seguro** (no en el repositorio) y añade estos secretos en *Settings → Secrets and variables → Actions*:
+
+```bash
+keytool -genkeypair -v -keystore rodgym.jks -alias rodgym -keyalg RSA -keysize 2048 -validity 10000
+base64 -w0 rodgym.jks   # valor de ANDROID_KEYSTORE_BASE64
+```
+
+`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (`rodgym`) y `ANDROID_KEY_PASSWORD` (la misma que la del keystore). Sin ellos el APK sale firmado con una clave de debug distinta en cada ejecución.

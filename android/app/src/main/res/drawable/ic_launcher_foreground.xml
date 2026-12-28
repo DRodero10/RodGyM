@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mancuerna de public/icon.svg. Sirve para el icono adaptable y para la pantalla de carga. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:scaleX="0.1625" android:scaleY="0.1625" android:translateX="12.4" android:translateY="12.4">
+        <path android:fillColor="#c6f432" android:pathData="M106,200h28a10,10 0,0 1,10 10v92a10,10 0,0 1,-10 10h-28a10,10 0,0 1,-10 -10v-92a10,10 0,0 1,10 -10zM378,200h28a10,10 0,0 1,10 10v92a10,10 0,0 1,-10 10h-28a10,10 0,0 1,-10 -10v-92a10,10 0,0 1,10 -10zM162,152h28a10,10 0,0 1,10 10v188a10,10 0,0 1,-10 10h-28a10,10 0,0 1,-10 -10v-188a10,10 0,0 1,10 -10zM322,152h28a10,10 0,0 1,10 10v188a10,10 0,0 1,-10 10h-28a10,10 0,0 1,-10 -10v-188a10,10 0,0 1,10 -10zM200,238h112v36h-112z" />
+    </group>
+</vector>
