@@ -4,6 +4,8 @@ import { ErrorBoundary } from './ErrorBoundary'
 import { Layout } from './Layout'
 import { CalendarPage } from '../features/calendar/CalendarPage'
 import { DayPage } from '../features/day/DayPage'
+import { HomePage } from '../features/home/HomePage'
+import { PrivacyPage } from '../features/home/PrivacyPage'
 import { RoutinePage } from '../features/routine/RoutinePage'
 import { ProgressPage } from '../features/progress/ProgressPage'
 import { todayStr } from '../lib/dates'
@@ -22,8 +24,11 @@ export function App() {
     <HashRouter>
       <ErrorBoundary>
         <Routes>
+          {/* Sin pestañas: también la abre Health Connect (PrivacyActivity). */}
+          <Route path="privacidad" element={<PrivacyPage />} />
           <Route element={<Layout />}>
-            <Route index element={<CalendarPage />} />
+            <Route index element={<HomePage />} />
+            <Route path="calendario" element={<CalendarPage />} />
             <Route path="hoy" element={<TodayRedirect />} />
             <Route path="dia/:fecha" element={<DayPage />} />
             <Route path="rutina" element={<RoutinePage />} />

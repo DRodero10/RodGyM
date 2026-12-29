@@ -4,17 +4,20 @@ import type {
   CardioLog,
   DayTemplate,
   Exercise,
+  Medication,
+  MedicationDose,
   PlannedDay,
   Profile,
   SetLog,
   TemplateExercise,
   TrainingBlock,
+  WaterLog,
   WeeklySplitEntry,
   WorkoutSession,
 } from './types'
 
 /** Versión del esquema de Dexie y del formato de copia de seguridad. */
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 2
 
 export class RodGymDB extends Dexie {
   profile!: EntityTable<Profile, 'id'>
@@ -27,10 +30,13 @@ export class RodGymDB extends Dexie {
   workoutSessions!: EntityTable<WorkoutSession, 'id'>
   setLogs!: EntityTable<SetLog, 'id'>
   cardioLogs!: EntityTable<CardioLog, 'id'>
+  waterLogs!: EntityTable<WaterLog, 'id'>
+  medications!: EntityTable<Medication, 'id'>
+  medicationDoses!: EntityTable<MedicationDose, 'id'>
 
   constructor(name = 'rodgym') {
     super(name)
-    this.version(SCHEMA_VERSION).stores({
+    this.version(1).stores({
       profile: 'id',
       exercises: 'id, muscleGroup, name',
       dayTemplates: 'id',
@@ -41,6 +47,12 @@ export class RodGymDB extends Dexie {
       workoutSessions: 'id, date, dayTemplateId',
       setLogs: 'id, sessionId, exerciseId',
       cardioLogs: 'id, sessionId',
+    })
+    // v2 (salud): solo añade tablas; los datos de la v1 no se tocan.
+    this.version(SCHEMA_VERSION).stores({
+      waterLogs: 'id, date, at',
+      medications: 'id',
+      medicationDoses: 'id, medicationId, date',
     })
   }
 }
@@ -57,6 +69,9 @@ export const TABLE_NAMES = [
   'workoutSessions',
   'setLogs',
   'cardioLogs',
+  'waterLogs',
+  'medications',
+  'medicationDoses',
 ] as const
 export type TableName = (typeof TABLE_NAMES)[number]
 

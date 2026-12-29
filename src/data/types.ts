@@ -34,6 +34,20 @@ export interface Profile {
   planMode?: PlanMode
   /** Repeticiones con las que se rellena cada serie nueva (1–100); si falta, 10. */
   defaultReps?: number
+  /** Agua: objetivo diario en ml (si falta, 2000). */
+  waterGoalMl?: number
+  /** Agua: tamaño del vaso rápido en ml (250). */
+  waterGlassMl?: number
+  /** Agua: tamaño de la botella en ml (500). */
+  waterBottleMl?: number
+  /** Agua: avisos para beber (desactivados si falta). */
+  waterReminders?: boolean
+  /** Agua: minutos entre avisos (90). */
+  waterIntervalMin?: number
+  /** Agua: inicio de la franja de avisos 'HH:mm' (09:00). */
+  waterFrom?: string
+  /** Agua: fin de la franja 'HH:mm' (22:00). Si no es posterior al inicio, acaba al día siguiente. */
+  waterTo?: string
 }
 
 export interface Exercise {
@@ -145,4 +159,41 @@ export interface CardioLog {
   sessionId: string
   minutes?: number
   km?: number
+}
+
+/** Un trago de agua apuntado. */
+export interface WaterLog {
+  id: string
+  date: DateStr
+  /** Momento exacto (ISO 8601). */
+  at: string
+  ml: number
+}
+
+export type PillShape = 'capsule' | 'round' | 'oval' | 'drops' | 'sachet'
+export type PillColor = 'blue' | 'green' | 'yellow' | 'orange' | 'red' | 'pink' | 'purple' | 'white'
+
+export interface Medication {
+  id: string
+  name: string
+  /** Texto libre, p. ej. "1 comprimido". */
+  dose: string
+  shape: PillShape
+  color: PillColor
+  /** Horas de toma 'HH:mm', ordenadas y sin repetir. */
+  times: string[]
+  days: Weekday[]
+  active: boolean
+  notes?: string
+}
+
+/** Lo que pasó con una toma. Id determinista: medicamento + fecha + hora. Sin registro = pendiente. */
+export interface MedicationDose {
+  id: string
+  medicationId: string
+  date: DateStr
+  /** Hora programada 'HH:mm'. */
+  time: string
+  takenAt: string | null
+  skipped?: boolean
 }

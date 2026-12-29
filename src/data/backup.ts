@@ -1,4 +1,5 @@
 import { db as defaultDb, SCHEMA_VERSION, TABLE_NAMES, type RodGymDB, type TableName } from './db'
+import type { Profile } from './types'
 
 export interface BackupFile {
   app: 'RodGyM'
@@ -20,6 +21,18 @@ export async function exportJson(db: RodGymDB = defaultDb): Promise<string> {
   return JSON.stringify(await exportData(db), null, 2)
 }
 
+/** Tablas añadidas en la versión 2: las copias anteriores no las traen. */
+const HEALTH_TABLES: readonly TableName[] = ['waterLogs', 'medications', 'medicationDoses']
+const WATER_SETTINGS = [
+  'waterGoalMl',
+  'waterGlassMl',
+  'waterBottleMl',
+  'waterReminders',
+  'waterIntervalMin',
+  'waterFrom',
+  'waterTo',
+] as const satisfies readonly (keyof Profile)[]
+
 /** Valida la estructura del archivo; lanza Error con mensaje en español si no es válido. */
 export function parseBackup(input: string | unknown): BackupFile {
   let obj: unknown = input
@@ -38,19 +51,31 @@ export function parseBackup(input: string | unknown): BackupFile {
     throw new Error('La copia es de una versión más nueva de la app.')
   }
   for (const name of TABLE_NAMES) {
+    if (b.data[name] === undefined && b.schemaVersion < 2 && HEALTH_TABLES.includes(name)) continue
     if (!Array.isArray(b.data[name])) throw new Error(`Falta la tabla "${name}" en la copia.`)
   }
   return b as BackupFile
 }
 
-/** Importa una copia: reemplaza TODOS los datos actuales, en una única transacción. */
+/**
+ * Importa una copia: reemplaza los datos actuales, en una única transacción. Las tablas que la
+ * copia no trae (copias anteriores al agua y las pastillas) se conservan, con los ajustes de agua.
+ */
 export async function importData(input: string | unknown, db: RodGymDB = defaultDb): Promise<void> {
   const backup = parseBackup(input)
   await db.transaction('rw', db.tables, async () => {
+    const before = backup.schemaVersion < 2 ? await db.profile.get('me') : undefined
     for (const name of TABLE_NAMES) {
+      const rows = backup.data[name]
+      if (rows === undefined) continue
       const table = db.table(name)
       await table.clear()
-      await table.bulkAdd(backup.data[name])
+      await table.bulkAdd(rows)
+    }
+    const water = Object.fromEntries(WATER_SETTINGS.flatMap((k) => (before?.[k] === undefined ? [] : [[k, before[k]]])))
+    if (Object.keys(water).length > 0) {
+      const profile = await db.profile.get('me')
+      await db.profile.put({ ...(profile ?? { id: 'me', units: 'kg' }), ...water })
     }
   })
 }

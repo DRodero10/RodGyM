@@ -130,7 +130,7 @@ export function ProgressPage() {
             to="/hoy"
             className="mt-4 inline-flex min-h-11 items-center rounded-full bg-accent px-5 text-sm font-semibold text-accent-fg"
           >
-            Ir a Hoy
+            Ir al entreno de hoy
           </Link>
         </Card>
       </div>

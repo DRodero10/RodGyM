@@ -22,12 +22,6 @@ export const CalendarIcon = (p: SVGProps<SVGSVGElement>) => (
   </Icon>
 )
 
-export const BoltIcon = (p: SVGProps<SVGSVGElement>) => (
-  <Icon {...p}>
-    <path d="M13 3 5 13.5h6L10.500 21 19 10.500h-6z" />
-  </Icon>
-)
-
 export const ListIcon = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}>
     <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />
@@ -37,5 +31,12 @@ export const ListIcon = (p: SVGProps<SVGSVGElement>) => (
 export const ChartIcon = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}>
     <path d="M4 20h16M6.5 20v-6M12 20V9M17.500 20V4" />
+  </Icon>
+)
+
+export const HomeIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M4 10.5 12 4l8 6.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" />
+    <path d="M9.500 20v-5.500h5V20" />
   </Icon>
 )

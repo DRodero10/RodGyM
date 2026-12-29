@@ -29,7 +29,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
             this.setState({ error: null })
           }}
         >
-          Volver al calendario
+          Volver al inicio
         </button>
         <button type="button" className={`${btn} border border-line`} onClick={() => window.location.reload()}>
           Recargar

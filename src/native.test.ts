@@ -16,7 +16,7 @@ function stubWindow(hash: string, idx?: number) {
 describe('botón atrás de Android', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('sale de la app en el calendario, aunque haya historial', () => {
+  it('sale de la app en Inicio, aunque haya historial', () => {
     for (const hash of ['', '#/']) {
       const { exit, back } = stubWindow(hash, 3)
       expect(exit).toHaveBeenCalled()
@@ -30,7 +30,19 @@ describe('botón atrás de Android', () => {
     expect(exit).not.toHaveBeenCalled()
   })
 
-  it('sin historial, va al calendario', () => {
+  it('desde el calendario vuelve atrás, no sale', () => {
+    const { exit, back } = stubWindow('#/calendario?m=2026-11', 2)
+    expect(back).toHaveBeenCalled()
+    expect(exit).not.toHaveBeenCalled()
+  })
+
+  it('privacidad abierta por Health Connect (sin historial) se cierra', () => {
+    const { exit, replace } = stubWindow('#/privacidad')
+    expect(exit).toHaveBeenCalled()
+    expect(replace).not.toHaveBeenCalled()
+  })
+
+  it('sin historial, va a Inicio', () => {
     const { exit, back, replace } = stubWindow('#/progreso', 0)
     expect(replace).toHaveBeenCalledWith('#/')
     expect(back).not.toHaveBeenCalled()

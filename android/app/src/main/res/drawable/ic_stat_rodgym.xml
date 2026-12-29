@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icono de notificación (monocromo): una gota con una cruz de salud calada. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M12,2C12,2 4.5,10 4.5,14.8A7.5,7.5 0 0,0 19.5,14.8C19.5,10 12,2 12,2Z M10.6,11h2.8v2.6H16v2.8h-2.6V19h-2.8v-2.6H8v-2.8h2.6Z" />
+</vector>

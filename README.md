@@ -4,7 +4,8 @@
 
 App web (mobile-first) para:
 
-- **Controlar los días que vas al gimnasio**: calendario mensual con lo planificado frente a lo hecho.
+- **Ver tu día de un vistazo** (pestaña **Inicio**): la semana, el entreno de hoy y, en Android, los pasos y el sueño de tu reloj.
+- **Controlar los días que vas al gimnasio**: (pestaña **Calendario**) calendario mensual con lo planificado frente a lo hecho.
 - **Tu rutina, a tu manera**: créala a mano o deja que el planificador te genere una según tus días, tu objetivo (fuerza, músculo, perder grasa…), tu nivel y tu material.
 - **Registrar el peso que levantas**: peso y repeticiones por serie, historial y récords por ejercicio.
 
@@ -12,6 +13,18 @@ Se publica con **GitHub Pages** y **tus datos se guardan solo en tu dispositivo*
 
 > Estado: **Fases 0–3 hechas** (base, rutina manual, calendario y registro del día). Pendiente: planificador automático, progreso y copias de seguridad.
 > El plan completo está en [`docs/PLAN.md`](docs/PLAN.md).
+
+Pestañas: **Inicio** (hoy y la semana), **Calendario** (el mes), **Rutina** y **Progreso**.
+
+## Pasos y sueño del reloj
+
+Solo en la app de Android (8.0 o posterior). RodGyM no habla con el reloj: lee lo que hay en **Health Connect**. Con un Galaxy Watch:
+
+1. El reloj sincroniza con **Samsung Health** en el móvil.
+2. En Samsung Health → **Ajustes → Health Connect**, permite que escriba **Pasos** y **Sueño**. En Android 13 o anterior, instala antes [Health Connect](https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata).
+3. En RodGyM → **Inicio**, pulsa **Conectar con Health Connect** y permite leer Pasos y Sueño.
+
+El objetivo de pasos (8.000) se cambia tocándolo en la tarjeta. «Anoche» es el sueño entre las 18:00 de ayer y las 14:00 de hoy. Si no salen datos, abre Samsung Health para que sincronice. Para retirar el permiso: Health Connect → Permisos de aplicaciones → RodGyM. Los datos no salen del móvil.
 
 ## Apuntar las series
 
@@ -33,7 +46,7 @@ Se publica con **GitHub Pages** y **tus datos se guardan solo en tu dispositivo*
 
 La app de Android guarda sus datos aparte de la web. Para pasarlos: en la web, **Rutina → Guardar copia completa**; en la app, **Rutina → Restaurar copia** y elige ese archivo. En la app, al guardar una copia se abre el menú de compartir: elige Drive, Archivos, etc.
 
-**Actualizaciones:** la app avisa sola en el calendario cuando hay una versión nueva (lo comprueba al abrirla o al volver a ella, como mucho cada 15 minutos). Pulsa **Descargar**, se abre el navegador, baja el APK y ábrelo: se instala encima. También puedes mirarlo a mano en **Rutina → Buscar actualizaciones**, donde sale la versión instalada. Para comprobarlo, la app solo pide a GitHub los datos públicos de la release; no envía nada tuyo.
+**Actualizaciones:** la app avisa sola en Inicio cuando hay una versión nueva (lo comprueba al abrirla o al volver a ella, como mucho cada 15 minutos). Pulsa **Descargar**, se abre el navegador, baja el APK y ábrelo: se instala encima. También puedes mirarlo a mano en **Rutina → Buscar actualizaciones**, donde sale la versión instalada. Para comprobarlo, la app solo pide a GitHub los datos públicos de la release; no envía nada tuyo.
 
 Las actualizaciones **se instalan encima** y conservan los datos solo si están firmadas con la misma clave. Si Android dice que la app no se ha instalado porque entra en conflicto con la que ya hay, la firma es distinta: guarda una copia completa antes de desinstalar, porque al desinstalar se borran los datos.
 
