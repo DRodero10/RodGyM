@@ -71,17 +71,22 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # La app lee el marcador rodgym-version (src/updates.ts) para avisar de que hay un APK nuevo.
-          # versionCode y versionName son los mismos que pone android/app/build.gradle.
+          # La app (src/updates.ts) lee version.json para avisar de que hay un APK nuevo; el marcador
+          # rodgym-version de las notas es el respaldo y lo que leen los APK anteriores. versionCode y versionName son los mismos que pone android/app/build.gradle.
           marker="$(jq -cn --argjson code "$GITHUB_RUN_NUMBER" --arg name "$(jq -r .version package.json)" '{versionCode: $code, versionName: $name}')"
+          jq -cn --argjson code "$GITHUB_RUN_NUMBER" --arg name "$(jq -r .version package.json)" \
+            --arg summary "$(git log -1 --pretty=%s)" --arg date "$(git log -1 --format=%cs)" \
+            '{versionCode: $code, versionName: $name, summary: $summary, date: $date}' > version.json
           notes="$(printf 'Último APK de main (compilación %s, commit %s).\n\nCambios: %s\nFecha: %s\n\n<!-- rodgym-version: %s -->' \
             "$GITHUB_RUN_NUMBER" "${GITHUB_SHA::7}" "$(git log -1 --pretty=%s)" "$(git log -1 --format=%cs)" "$marker")"
           if gh release view ultima >/dev/null 2>&1; then
             # La etiqueta pasa al commit compilado y el APK anterior se sustituye.
             gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/ultima" -f sha="$GITHUB_SHA" -F force=true
             gh release upload ultima rodgym.apk --clobber
+            # Después del APK: version.json nunca anuncia uno que aún no está subido.
+            gh release upload ultima version.json --clobber
           else
-            gh release create ultima rodgym.apk --target "$GITHUB_SHA" --prerelease --title "Última versión" --notes "Publicando el APK…"
+            gh release create ultima rodgym.apk version.json --target "$GITHUB_SHA" --prerelease --title "Última versión" --notes "Publicando el APK…"
           fi
           # Las notas se cambian al final: el marcador nunca anuncia un APK que aún no está subido.
           gh release edit ultima --prerelease --notes "$notes"

@@ -26,10 +26,18 @@ export function VersionInfo() {
       >
         {busy ? 'Buscando…' : 'Buscar actualizaciones'}
       </Button>
-      {(result === 'latest' || result === 'failed') && (
+      {result === 'latest' && (
         <p role="status" className="text-center text-sm text-muted">
-          {result === 'latest' ? 'Ya tienes la última versión' : 'No se ha podido comprobar. Inténtalo más tarde.'}
+          Ya tienes la última versión
         </p>
+      )}
+      {result === 'failed' && (
+        <>
+          <p role="status" className="text-center text-sm text-muted">
+            No se ha podido comprobar. {updater.failureMessage()}
+          </p>
+          <Button onClick={updater.download}>Descargar la última versión</Button>
+        </>
       )}
       {result === 'update' && <UpdateBanner />}
     </div>

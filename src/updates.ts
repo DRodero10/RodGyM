@@ -1,10 +1,13 @@
 /**
  * Aviso de APK nuevo (solo en la app Android; la web se actualiza con su service worker).
- * La fuente es la release "ultima" de GitHub, que publica .github/workflows/android.yml.
+ * La fuente es la release "ultima" de GitHub, que publica .github/workflows/android.yml:
+ * primero su asset version.json (sin límite de consultas) y, si falla, la API.
+ * Se pide con HTTP nativo (CapacitorHttp), sin CORS ni WebView.
  */
-import { Capacitor } from '@capacitor/core'
+import { Capacitor, CapacitorHttp } from '@capacitor/core'
 
 export const RELEASE_API = 'https://api.github.com/repos/DRodero10/RodGyM/releases/tags/ultima'
+export const VERSION_URL = 'https://github.com/DRodero10/RodGyM/releases/download/ultima/version.json'
 export const APK_URL = 'https://github.com/DRodero10/RodGyM/releases/download/ultima/rodgym.apk'
 export const CHECK_INTERVAL = 15 * 60 * 1000
 export const TIMEOUT = 8000
@@ -22,21 +25,63 @@ export interface Installed {
   versionName: string
 }
 
+/** Por qué no se ha podido comprobar. */
+export type Failure =
+  | { reason: 'offline' | 'timeout' | 'limit' | 'no-version' }
+  | { reason: 'http'; status: number }
+  | { reason: 'other'; detail: string }
+
+export function failureMessage(failure: Failure): string {
+  switch (failure.reason) {
+    case 'offline':
+      return 'Sin conexión.'
+    case 'timeout':
+      return 'Se ha agotado el tiempo de espera.'
+    case 'limit':
+      return 'GitHub ha limitado las consultas desde tu red; prueba con wifi o en un rato.'
+    case 'no-version':
+      return 'La respuesta no trae ninguna versión.'
+    case 'http':
+      return `GitHub ha respondido con un error (HTTP ${failure.status}).`
+    case 'other':
+      return `Fallo al consultar (${failure.detail}).`
+  }
+}
+
+/** El HTTP nativo pone en `code` la clase de la excepción de Java. */
+function thrownFailure(error: unknown): Failure {
+  const code = (error as { code?: unknown } | null)?.code
+  if (code === 'SocketTimeoutException') return { reason: 'timeout' }
+  if (code === 'UnknownHostException' || code === 'ConnectException' || code === 'SocketException') return { reason: 'offline' }
+  return { reason: 'other', detail: typeof code === 'string' && code ? code : 'error desconocido' }
+}
+
+/** El cuerpo llega como texto o ya convertido, según el Content-Type. */
+function parseData(data: unknown): Record<string, unknown> | null {
+  try {
+    const value: unknown = typeof data === 'string' ? JSON.parse(data) : data
+    return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : null
+  } catch {
+    return null
+  }
+}
+
+function toRelease(data: unknown): Release | null {
+  const { versionCode, versionName, summary } = parseData(data) ?? {}
+  if (typeof versionCode !== 'number' || !Number.isSafeInteger(versionCode) || versionCode <= 0) return null
+  if (typeof versionName !== 'string' || !versionName) return null
+  return { versionCode, versionName, summary: typeof summary === 'string' ? summary.trim() : '' }
+}
+
 /** Lee de las notas de la release el marcador `<!-- rodgym-version: {…} -->` y la línea "Cambios:". */
 export function parseReleaseVersion(body: unknown): Release | null {
   if (typeof body !== 'string') return null
   // El último marcador: el título del commit va antes y podría contener uno.
   const json = [...body.matchAll(/<!--\s*rodgym-version:\s*(\{.*?\})\s*-->/g)].at(-1)?.[1]
   if (!json) return null
-  try {
-    const { versionCode, versionName } = JSON.parse(json) as Partial<Release>
-    if (!Number.isSafeInteger(versionCode) || versionCode! <= 0) return null
-    if (typeof versionName !== 'string' || !versionName) return null
-    const summary = /^Cambios:[ \t]*(.*)$/m.exec(body)?.[1]?.trim() ?? ''
-    return { versionCode: versionCode!, versionName, summary }
-  } catch {
-    return null
-  }
+  const summary = /^Cambios:[ \t]*(.*)$/m.exec(body)?.[1] ?? ''
+  const release = toRelease(json)
+  return release && { ...release, summary: summary.trim() }
 }
 
 export function isNewer(remote: { versionCode: number }, installed: { versionCode: number }): boolean {
@@ -53,7 +98,7 @@ export interface UpdaterDeps {
   isNative: () => boolean
   getInfo: () => Promise<{ version: string; build: string }>
   onResume: (listener: () => void) => Promise<unknown>
-  fetch: typeof fetch
+  get: (url: string, headers: Record<string, string>) => Promise<{ status: number; data: unknown }>
   storage: () => Pick<Storage, 'getItem' | 'setItem'>
   now: () => number
   open: (url: string) => void
@@ -79,6 +124,7 @@ export function createUpdater(deps: UpdaterDeps) {
   /** versionCode pospuesto con "Más tarde". Solo en memoria: vuelve al reabrir la app. */
   let dismissed: number | null = null
   let pending: Promise<CheckResult> | null = null
+  let failure: Failure | null = null
   let started = false
   const listeners = new Set<() => void>()
 
@@ -121,34 +167,59 @@ export function createUpdater(deps: UpdaterDeps) {
     }
   }
 
-  const request = async (): Promise<CheckResult> => {
-    const installed = await installedVersion()
-    if (!installed) return 'failed'
-    const abort = new AbortController()
-    const timer = setTimeout(() => abort.abort(), TIMEOUT)
+  /** GET con plazo total: el nativo solo limita la conexión y cada lectura. */
+  const get = async (url: string, headers: Record<string, string>) => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject({ code: 'SocketTimeoutException' }), TIMEOUT)
+    })
     try {
-      const res = await deps.fetch(RELEASE_API, {
-        headers: { Accept: 'application/vnd.github+json' },
-        cache: 'no-store',
-        signal: abort.signal,
-      })
-      if (!res.ok) {
-        // 403/429 es el límite de la API: se respeta esperando otros 15 min.
-        if (res.status === 403 || res.status === 429 || res.status === 404) save({ ...load(), lastCheck: deps.now() })
-        return 'failed'
-      }
-      const found = parseReleaseVersion(((await res.json()) as { body?: unknown } | null)?.body)
-      save({ lastCheck: deps.now(), release: found ?? load().release })
-      if (!found) return 'failed'
-      release = found
-      publish()
-      return isNewer(found, installed) ? 'update' : 'latest'
-    } catch {
-      // Sin conexión o sin respuesta a tiempo: se volverá a intentar en la próxima ocasión.
-      return 'failed'
+      return await Promise.race([deps.get(url, headers), late])
     } finally {
       clearTimeout(timer)
     }
+  }
+
+  const ask = async (
+    url: string,
+    headers: Record<string, string>,
+    read: (data: unknown) => Release | null,
+  ): Promise<Release | Failure> => {
+    try {
+      const { status, data } = await get(url, headers)
+      if (status === 403 || status === 429) return { reason: 'limit' }
+      if (status < 200 || status >= 300) return { reason: 'http', status }
+      return read(data) ?? { reason: 'no-version' }
+    } catch (error) {
+      return thrownFailure(error)
+    }
+  }
+
+  const request = async (): Promise<CheckResult> => {
+    failure = null
+    const installed = await installedVersion()
+    if (!installed) {
+      failure = { reason: 'other', detail: 'no se conoce la versión instalada' }
+      return 'failed'
+    }
+    let found = await ask(`${VERSION_URL}?t=${deps.now()}`, {}, toRelease)
+    if ('reason' in found)
+      found = await ask(RELEASE_API, { Accept: 'application/vnd.github+json' }, (data) =>
+        parseReleaseVersion(parseData(data)?.body),
+      )
+    if ('reason' in found) {
+      failure = found
+      // Si GitHub ha contestado (límite, error o sin versión) se esperan otros 15 min.
+      // Sin conexión o sin respuesta a tiempo se vuelve a intentar en la próxima ocasión.
+      const answered =
+        found.reason === 'limit' || found.reason === 'no-version' || (found.reason === 'http' && found.status === 404)
+      if (answered) save({ ...load(), lastCheck: deps.now() })
+      return 'failed'
+    }
+    save({ lastCheck: deps.now(), release: found })
+    release = found
+    publish()
+    return isNewer(found, installed) ? 'update' : 'latest'
   }
 
   const check = async (force = false): Promise<CheckResult> => {
@@ -165,6 +236,8 @@ export function createUpdater(deps: UpdaterDeps) {
   return {
     check,
     getState: () => state,
+    /** Motivo de la última comprobación fallida; null si fue bien. */
+    failureMessage: () => failure && failureMessage(failure),
     subscribe(listener: () => void) {
       listeners.add(listener)
       return () => void listeners.delete(listener)
@@ -196,7 +269,7 @@ export const updater = createUpdater({
     const { App } = await import('@capacitor/app')
     await App.addListener('resume', listener)
   },
-  fetch: (input, init) => fetch(input, init),
+  get: (url, headers) => CapacitorHttp.get({ url, headers, connectTimeout: TIMEOUT, readTimeout: TIMEOUT }),
   storage: () => localStorage,
   now: () => Date.now(),
   // Una URL ajena a la app no se carga en el WebView: Capacitor la abre en el navegador del sistema.
