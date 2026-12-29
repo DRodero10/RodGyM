@@ -1,6 +1,9 @@
 import type { PillColor, PillShape } from '../../data/types'
 import { PILL_COLORS, PILL_NEUTRAL } from './pillColors'
 
+const ARCH = 'M5 37C5 17 13 6 24 6s19 11 19 31c0 5-9 5-9 0 0-13-4-20-10-20s-10 7-10 20c0 5-9 5-9 0z'
+const TEETH = 'M5.500 29.500l8.600.600M8 19.500l7.700 3.800M13.500 11l5.600 7.800M24 6.500v10M34.500 11l-5.600 7.800M40 19.500l-7.700 3.800M42.500 29.500l-8.600.600'
+
 export function PillIcon({ shape, color, className = 'size-12' }: { shape: PillShape; color: PillColor; className?: string }) {
   const c = PILL_COLORS[color] ?? PILL_COLORS.blue
   const { shine, body, outline } = PILL_NEUTRAL
@@ -44,6 +47,26 @@ export function PillIcon({ shape, color, className = 'size-12' }: { shape: PillS
           <path d="M11 20v3M11 38v2" {...glint} strokeWidth={3} />
           <path d="M37 17s-7 8.500-7 13.500a7 7 0 0 0 14 0c0-5-7-13.500-7-13.500z" fill={c.main} {...line} />
           <path d="M33.500 31a3.500 3.500 0 0 0 2.500 3.500" {...glint} strokeWidth={2.5} />
+        </g>
+      )}
+      {shape === 'aligner' && (
+        <g>
+          {/* Arcada vista desde arriba: pared (abajo), cara superior translúcida y separación entre dientes. */}
+          <path d={ARCH} transform="translate(0 4)" fill={c.main} fillOpacity={0.45} {...line} />
+          <path d={ARCH} fill={c.light} fillOpacity={0.6} stroke={c.dark} strokeWidth={1.5} strokeLinejoin="round" />
+          <path d={TEETH} stroke={c.dark} strokeWidth={1.2} strokeLinecap="round" fill="none" opacity={0.6} />
+          <path d="M8.500 30C9.500 19 13 13 19 10.500" {...glint} opacity={0.95} strokeWidth={2.5} />
+          <path d="M39 27.500v5" {...glint} strokeWidth={2} />
+        </g>
+      )}
+      {shape === 'retainer' && (
+        <g>
+          {/* Placa de acrílico con alambre por delante de los dientes. */}
+          <path d="M8 41C8 23 14 12 24 12s16 11 16 29q-4 3-8 0c0-8-3-12-8-12s-8 4-8 12q-4 3-8 0z" transform="translate(0 2.500)" fill={c.dark} opacity={0.55} />
+          <path d="M8 41C8 23 14 12 24 12s16 11 16 29q-4 3-8 0c0-8-3-12-8-12s-8 4-8 12q-4 3-8 0z" fill={c.main} fillOpacity={0.85} {...line} />
+          <path d="M9 31 4.500 27C5 13 13 4.500 24 4.500S43 13 43.500 27L39 31" fill="none" stroke={outline} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M9 17q5-10 15-10.500" {...glint} strokeWidth={0.8} />
+          <path d="M13 31c.500-7 3-11.500 7-13.500" {...glint} strokeWidth={2.5} />
         </g>
       )}
       {shape === 'sachet' && (

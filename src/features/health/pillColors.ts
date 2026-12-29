@@ -1,4 +1,4 @@
-/** Únicos colores fijos de la app fuera del tema: los de los dibujos de las pastillas. */
+/** Únicos colores fijos de la app fuera del tema: los de los dibujos de las pastillas y del aparato. */
 import type { PillColor, PillShape } from '../../data/types'
 
 export const PILL_COLORS: Record<PillColor, { label: string; main: string; dark: string; light: string }> = {
@@ -15,10 +15,13 @@ export const PILL_COLORS: Record<PillColor, { label: string; main: string; dark:
 /** Brillo, segunda mitad de la cápsula y contorno (para que se vea en claro y en oscuro). */
 export const PILL_NEUTRAL = { shine: '#ffffff', body: '#f1f3f5', outline: '#8d96a0' }
 
-export const PILL_SHAPES: Record<PillShape, string> = {
+export const PILL_SHAPES: Record<Exclude<PillShape, DentalShape>, string> = {
   capsule: 'Cápsula',
   round: 'Comprimido',
   oval: 'Oval',
   drops: 'Gotas',
   sachet: 'Sobre',
 }
+
+export type DentalShape = 'aligner' | 'retainer'
+export const DENTAL_SHAPES: Record<DentalShape, string> = { aligner: 'Férula', retainer: 'Retenedor' }

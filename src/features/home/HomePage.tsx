@@ -7,7 +7,6 @@ import type { DateStr } from '../../data/types'
 import { addDays, formatLong, todayStr, weekdayOf } from '../../lib/dates'
 import { weekStart } from '../../lib/stats'
 import { Card } from '../../ui/Card'
-import { CardTitle } from '../../ui/CardTitle'
 import { DumbbellIcon } from '../../ui/icons'
 import { Loading } from '../../ui/Loading'
 import { ProgressBar } from '../../ui/ProgressBar'
@@ -15,6 +14,7 @@ import { Mark } from '../calendar/CalendarPage'
 import type { DayCell } from '../calendar/grid'
 import { PillsCard } from '../health/PillsCard'
 import { WaterCard } from '../health/WaterCard'
+import { CompactTitle } from './CompactTitle'
 import { HealthSection } from './HealthSection'
 import { buildWeek, greeting, setProgress } from './week'
 
@@ -96,44 +96,44 @@ function WeekDay({ cell }: { cell: DayCell }) {
 
 function TodayCard({ data }: { data: HomeData }) {
   const { today, template, hasRoutine, exerciseCount, sets, session, started } = data
-  const button = 'mt-4 flex min-h-12 items-center justify-center rounded-xl px-4 font-bold'
+  const card = 'flex min-w-0 flex-col p-3'
+  const button = 'flex min-h-11 items-center justify-center rounded-xl px-2 text-center text-sm font-bold leading-tight'
+  // El botón va abajo del todo: la fila iguala la altura de las dos tarjetas.
+  const bottom = 'mt-auto pt-3'
   if (!hasRoutine) {
     return (
-      <Card>
-        <h2 className="text-xl">Aún no tienes rutina</h2>
-        <p className="mt-1 text-sm text-muted">Crea tu rutina para ver aquí qué toca cada día.</p>
-        <Link to="/rutina" className={`${button} bg-accent text-accent-fg`}>
-          Crear mi rutina
-        </Link>
+      <Card className={card}>
+        <h2 className="text-base leading-tight">Aún no tienes rutina</h2>
+        <p className="mt-1 text-xs text-muted">Créala para ver qué toca cada día.</p>
+        <div className={bottom}>
+          <Link to="/rutina" className={`${button} bg-accent text-accent-fg`}>
+            Crear mi rutina
+          </Link>
+        </div>
       </Card>
     )
   }
+  const progress = template && started && sets.total > 0
+  const state = session?.status === 'done' ? ' · hecho ✓' : session?.status === 'skipped' ? ' · marcado como no entrené' : ''
   return (
-    <Card>
-      <CardTitle as="p" tone="accent" Icon={DumbbellIcon}>
+    <Card className={card}>
+      <CompactTitle as="p" tone="accent" Icon={DumbbellIcon}>
         Entreno de hoy
-      </CardTitle>
-      <h2 className="mt-2 text-2xl">{template?.name ?? 'Descanso'}</h2>
-      {template ? (
-        <p className="mt-1 text-sm text-muted">
-          {exerciseCount} {exerciseCount === 1 ? 'ejercicio' : 'ejercicios'}
-          {template.hasCardio ? ' · cardio' : ''}
-          {session?.status === 'done' ? ' · hecho ✓' : session?.status === 'skipped' ? ' · marcado como no entrené' : ''}
-        </p>
-      ) : (
-        <p className="mt-1 text-sm text-muted">Hoy toca recuperar.</p>
-      )}
-      {template && started && sets.total > 0 && (
-        <div className="mt-3">
-          <p className="mb-1.5 text-sm font-medium">
-            {sets.done} de {sets.total} series
-          </p>
-          <ProgressBar value={(sets.done / sets.total) * 100} label="Series de hoy" />
-        </div>
-      )}
-      <Link to={`/dia/${today}`} className={`${button} ${template ? 'bg-accent text-accent-fg' : 'border border-line'}`}>
-        {template ? (started ? 'Seguir' : 'Empezar') : 'Ver el día'}
-      </Link>
+      </CompactTitle>
+      <h2 className="mt-2 line-clamp-2 text-lg leading-tight">{template?.name ?? 'Descanso'}</h2>
+      <p className="mt-1 text-xs text-muted">
+        {!template
+          ? 'Hoy toca recuperar.'
+          : progress
+            ? `${sets.done}/${sets.total} series${state}`
+            : `${exerciseCount} ${exerciseCount === 1 ? 'ejercicio' : 'ejercicios'}${template.hasCardio ? ' · cardio' : ''}${state}`}
+      </p>
+      {progress && <ProgressBar className="mt-2 h-1.5!" value={(sets.done / sets.total) * 100} label="Series de hoy" />}
+      <div className={bottom}>
+        <Link to={`/dia/${today}`} className={`${button} ${template ? 'bg-accent text-accent-fg' : 'border border-line'}`}>
+          {template ? (started ? 'Seguir' : 'Empezar') : 'Ver el día'}
+        </Link>
+      </div>
     </Card>
   )
 }
@@ -166,9 +166,11 @@ export function HomePage() {
             </div>
           </Card>
 
-          <TodayCard data={data} />
+          <div className="grid grid-cols-2 gap-4">
+            <TodayCard data={data} />
+            <WaterCard />
+          </div>
 
-          <WaterCard />
           <PillsCard />
 
           <HealthSection />

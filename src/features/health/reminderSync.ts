@@ -3,6 +3,10 @@ import { liveQuery } from 'dexie'
 import { db } from '../../data/db'
 import { todayStr } from '../../lib/dates'
 import {
+  advanceAligner,
+  alignerNotificationId,
+  alignerReminders,
+  DENTAL_ACTION_TYPE,
   doseId,
   doseNotificationId,
   doseReminders,
@@ -21,7 +25,7 @@ import {
   type NotificationActionEvent,
 } from '../../notifications'
 import { toast } from '../../ui/toastStore'
-import { addWater, setDoseTaken } from './healthRepo'
+import { addWater, changeAligner, setDoseTaken } from './healthRepo'
 
 async function readData(now: Date) {
   const today = todayStr(now)
@@ -48,6 +52,7 @@ async function syncOnce(): Promise<void> {
     }),
   )
   await replaceReminders('meds', doseReminders(now, medications, doses))
+  await replaceReminders('aligner', alignerReminders(now, medications))
 }
 
 let ready: Promise<void> = Promise.resolve()
@@ -70,7 +75,7 @@ export function syncReminders(): Promise<void> {
   return queue
 }
 
-/** Botón "Tomada" de la notificación. */
+/** Botón "Tomada" (o "Hecho") de la notificación. */
 export async function handleAction({ actionId, extra }: NotificationActionEvent): Promise<void> {
   const { kind, medicationId, date, time } = extra
   if (actionId !== DOSE_TAKEN_ACTION || kind !== 'dose' || !medicationId || !date || !time) return
@@ -87,7 +92,25 @@ function showInApp(reminder: Reminder): void {
   const { kind, medicationId, date, time } = reminder.extra
   if (kind === 'dose' && medicationId && date && time) {
     toast(`${reminder.title} · ${reminder.body}`, {
-      action: { label: 'Tomada', onClick: () => void setDoseTaken(db, medicationId, date, time, true) },
+      action: {
+        label: reminder.actionTypeId === DENTAL_ACTION_TYPE ? 'Hecho' : 'Tomada',
+        onClick: () => void setDoseTaken(db, medicationId, date, time, true),
+      },
+    })
+    return
+  }
+  if (kind === 'aligner' && medicationId) {
+    toast(`${reminder.title} · ${reminder.body}`, {
+      action: {
+        label: 'Ya la he cambiado',
+        onClick: () =>
+          void (async () => {
+            const change = (await db.medications.get(medicationId))?.alignerChange
+            if (!change) return
+            await changeAligner(db, medicationId, advanceAligner(change, todayStr()))
+            await dismissDelivered(alignerNotificationId(medicationId))
+          })().catch((e: unknown) => console.warn(e)),
+      },
     })
     return
   }

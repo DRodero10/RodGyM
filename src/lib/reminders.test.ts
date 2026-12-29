@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { Medication, MedicationDose } from '../data/types'
 import {
+  advanceAligner,
+  ALIGNER_LIMIT,
+  alignerNotificationId,
+  alignerReminders,
+  alignerSummary,
   atTime,
+  isLastAligner,
+  nextAlignerChange,
   doseId,
   doseNotificationId,
   doseReminders,
@@ -165,5 +172,79 @@ describe('tomas', () => {
     expect(new Set(ids).size).toBe(ids.length)
     expect(ids.every((id) => id >= ID_RANGES.meds[0] && id < ID_RANGES.meds[1] && id <= 2_147_483_647)).toBe(true)
     expect(ids[0]).toBe(doseNotificationId(doseId('m1', '2026-12-09', '08:00')))
+  })
+})
+
+const dental = (over: Partial<Medication> = {}): Medication =>
+  med({
+    id: 'd1',
+    name: 'Retenedor',
+    dose: '',
+    kind: 'dental',
+    shape: 'retainer',
+    times: ['08:00', '23:00'],
+    timeActions: { '08:00': 'remove', '23:00': 'put' },
+    ...over,
+  })
+const change = { everyDays: 14, since: '2026-12-22', current: 5, total: 20 }
+
+describe('aparato dental', () => {
+  it('avisos de ponérselo y quitárselo con el botón "Hecho"', () => {
+    const list = doseReminders(at('2026-12-09', '00:00'), [dental()], [])
+    expect(list.slice(0, 2).map((r) => r.title)).toEqual(['🦷 Quítate el aparato', '🦷 Ponte el aparato'])
+    expect(list[0]).toMatchObject({ body: 'Retenedor', actionTypeId: 'aparato', extra: { kind: 'dose', medicationId: 'd1' } })
+  })
+  it('sin acción guardada es ponérselo', () => {
+    const [first] = doseReminders(at('2026-12-09', '00:00'), [dental({ timeActions: undefined })], [])
+    expect(first!.title).toBe('🦷 Ponte el aparato')
+  })
+  it('próximo cambio de férula, cruzando mes y año', () => {
+    expect(nextAlignerChange(change)).toBe('2027-01-05')
+    expect(nextAlignerChange({ everyDays: 7, since: '2027-02-25' })).toBe('2027-03-04')
+  })
+  it('avisa a las 09:00 del día que toque, y no si ya pasó', () => {
+    const list = alignerReminders(at('2026-12-29', '12:00'), [dental({ alignerChange: change })])
+    expect(list).toHaveLength(1)
+    expect(hm(list[0]!.at)).toBe('05 09:00')
+    expect(list[0]).toMatchObject({ title: '🦷 Toca cambiar a la férula 6', extra: { kind: 'aligner', medicationId: 'd1' } })
+    expect(alignerReminders(at('2027-01-05', '09:00'), [dental({ alignerChange: change })])).toEqual([])
+    const unnumbered = dental({ alignerChange: { everyDays: 14, since: '2026-12-22' } })
+    expect(alignerReminders(at('2026-12-29', '12:00'), [unnumbered])[0]!.title).toBe('🦷 Toca cambiar de férula')
+  })
+  it('ni con la última férula, ni en pausa, ni en una medicación', () => {
+    const now = at('2026-12-29', '12:00')
+    const last = { ...change, current: 20 }
+    expect(isLastAligner(last)).toBe(true)
+    expect(advanceAligner(last, '2026-12-29')).toEqual(last)
+    expect(
+      alignerReminders(now, [
+        dental({ alignerChange: last }),
+        dental({ alignerChange: change, active: false }),
+        dental({ alignerChange: change, kind: undefined }),
+        dental(),
+      ]),
+    ).toEqual([])
+  })
+  it('avanzar pone la fecha de hoy y el número siguiente', () => {
+    expect(advanceAligner(change, '2027-01-07')).toEqual({ ...change, since: '2027-01-07', current: 6 })
+    expect(advanceAligner({ everyDays: 10, since: '2026-12-01' }, '2026-12-12').current).toBeUndefined()
+  })
+  it('resumen de la tarjeta', () => {
+    const on = (day: string) => alignerSummary(change, day)
+    expect(on('2027-01-02')).toBe('Férula 5 de 20 · cambio en 3 días')
+    expect(on('2027-01-04')).toBe('Férula 5 de 20 · cambio mañana')
+    expect(on('2027-01-05')).toBe('Férula 5 de 20 · hoy toca cambiar')
+    expect(on('2027-01-06')).toBe('Férula 5 de 20 · cambio pendiente desde hace 1 día')
+    expect(alignerSummary({ ...change, current: 20 }, '2027-01-06')).toBe('Férula 20 de 20 · es la última')
+  })
+  it('rango de ids propio, límite de cantidad y por debajo de las 500 alarmas', () => {
+    const many = Array.from({ length: 30 }, (_, i) => dental({ id: `d${i}`, alignerChange: change }))
+    const list = alignerReminders(at('2026-12-29', '00:00'), many)
+    expect(list).toHaveLength(ALIGNER_LIMIT)
+    expect(list.every((r) => r.id >= ID_RANGES.aligner[0] && r.id < ID_RANGES.aligner[1])).toBe(true)
+    expect(ID_RANGES.meds[1]).toBeLessThanOrEqual(ID_RANGES.aligner[0])
+    expect(ID_RANGES.aligner[1]).toBeLessThanOrEqual(2_147_483_647)
+    expect(list.every((r) => r.id === alignerNotificationId(r.extra.medicationId!))).toBe(true)
+    expect(DOSE_LIMIT + WATER_LIMIT + ALIGNER_LIMIT).toBeLessThan(500)
   })
 })

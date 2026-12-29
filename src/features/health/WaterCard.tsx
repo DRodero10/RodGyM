@@ -5,9 +5,9 @@ import { todayStr } from '../../lib/dates'
 import { formatMl, waterSettings } from '../../lib/reminders'
 import { runSafe } from '../../lib/runSafe'
 import { Card } from '../../ui/Card'
-import { CardTitle } from '../../ui/CardTitle'
 import { DropIcon } from '../../ui/icons'
 import { dismissToast, toast } from '../../ui/toastStore'
+import { CompactTitle } from '../home/CompactTitle'
 import { Button } from '../routine/controls'
 import { addWater, removeWater } from './healthRepo'
 import { useNow } from './hooks'
@@ -21,7 +21,7 @@ function Glass({ ratio }: { ratio: number }) {
   const clip = useId()
   const level = 122 - Math.min(1, ratio) * 112
   return (
-    <svg viewBox="0 0 100 128" className="h-32 w-25 shrink-0 text-water" aria-hidden>
+    <svg viewBox="0 0 100 128" className="h-14 w-11 shrink-0 text-water" aria-hidden>
       <style>{'@keyframes water-wave{to{translate:-50px 0}}'}</style>
       <clipPath id={clip}>
         <path d={GLASS} />
@@ -37,7 +37,7 @@ function Glass({ ratio }: { ratio: number }) {
           />
         </g>
       </g>
-      <path d={GLASS} fill="none" stroke="currentColor" strokeWidth={3} strokeLinejoin="round" />
+      <path d={GLASS} fill="none" stroke="currentColor" strokeWidth={5} strokeLinejoin="round" />
     </svg>
   )
 }
@@ -66,41 +66,70 @@ export function WaterCard() {
       setTimeout(() => dismissToast(id), UNDO_MS)
     }, 'No se pudo apuntar el agua')
 
+  const quickButton = 'min-w-0 flex-wrap content-center gap-x-0.5 px-0! font-bold! leading-none'
+  const quick = (ml: number) => (
+    <>
+      <span className="num">+{formatMl(ml)}</span>
+      <span className="text-[10px] font-medium">ml</span>
+    </>
+  )
+
   return (
-    <Card className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2">
-        <CardTitle tone="water" Icon={DropIcon}>
+    <Card className="flex min-w-0 flex-col p-3">
+      <div className="flex items-center justify-between gap-1">
+        <CompactTitle tone="water" Icon={DropIcon}>
           Agua
-        </CardTitle>
-        <button type="button" className="-my-2 min-h-11 rounded-xl px-2 text-sm text-muted underline" onClick={() => setOpen(true)}>
-          Ajustes de agua
+        </CompactTitle>
+        <button
+          type="button"
+          aria-label="Ajustes de agua"
+          className="-my-2.5 -mr-2.5 flex size-11 shrink-0 items-center justify-center rounded-xl text-muted"
+          onClick={() => setOpen(true)}
+        >
+          <GearIcon />
         </button>
       </div>
-      <div className="flex items-center gap-4">
+      <div className="mt-2 flex items-center gap-1.5">
         <Glass ratio={total / settings.goalMl} />
-        <div className="min-w-0 flex-1">
-          <p role="status" className="num">
-            <span className="text-3xl font-extrabold">{formatMl(total)}</span>
-            <span className="text-sm text-muted"> / {formatMl(settings.goalMl)} ml</span>
-          </p>
-          {done ? (
-            <p className="mt-2 inline-block animate-pop rounded-full bg-water px-3 py-1 text-sm font-semibold text-accent-fg">
-              🎉 ¡Objetivo cumplido!
-            </p>
-          ) : (
-            <p className="mt-1 text-sm text-muted">Te faltan {formatMl(settings.goalMl - total)} ml</p>
-          )}
-        </div>
+        <p role="status" className="num min-w-0 whitespace-nowrap leading-tight">
+          <span className="block text-2xl font-extrabold">{formatMl(total)}</span>
+          <span className="block text-xs text-muted">/ {formatMl(settings.goalMl)} ml</span>
+        </p>
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        <Button kind="primary" className="bg-water! px-2!" onClick={() => add(settings.glassMl)}>
-          + Vaso {formatMl(settings.glassMl)} ml
+      {done ? (
+        <p className="mt-2 animate-pop self-start rounded-lg bg-water px-2 py-0.5 text-xs font-semibold text-accent-fg">
+          🎉 ¡Cumplido!
+        </p>
+      ) : (
+        <p className="mt-2 text-xs text-muted">Te faltan {formatMl(settings.goalMl - total)} ml</p>
+      )}
+      <div className="mt-auto grid grid-cols-2 gap-1.5 pt-3">
+        <Button
+          kind="primary"
+          className={`${quickButton} bg-water!`}
+          aria-label={`+${formatMl(settings.glassMl)} ml (vaso)`}
+          onClick={() => add(settings.glassMl)}
+        >
+          {quick(settings.glassMl)}
         </Button>
-        <Button className="px-2!" onClick={() => add(settings.bottleMl)}>
-          + Botella {formatMl(settings.bottleMl)} ml
+        <Button
+          className={quickButton}
+          aria-label={`+${formatMl(settings.bottleMl)} ml (botella)`}
+          onClick={() => add(settings.bottleMl)}
+        >
+          {quick(settings.bottleMl)}
         </Button>
       </div>
       {open && <WaterSettingsSheet settings={settings} onClose={() => setOpen(false)} />}
     </Card>
+  )
+}
+
+function GearIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="size-[18px]" aria-hidden>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12.2 2h-.4a2 2 0 0 0-2 2v.2a2 2 0 0 1-1 1.7l-.4.3a2 2 0 0 1-2 0l-.2-.1a2 2 0 0 0-2.7.7l-.2.4a2 2 0 0 0 .7 2.7l.2.1a2 2 0 0 1 1 1.7v.5a2 2 0 0 1-1 1.7l-.2.1a2 2 0 0 0-.7 2.7l.2.4a2 2 0 0 0 2.7.7l.2-.1a2 2 0 0 1 2 0l.4.3a2 2 0 0 1 1 1.7v.2a2 2 0 0 0 2 2h.4a2 2 0 0 0 2-2v-.2a2 2 0 0 1 1-1.7l.4-.3a2 2 0 0 1 2 0l.2.1a2 2 0 0 0 2.700-.7l.2-.4a2 2 0 0 0-.7-2.7l-.2-.1a2 2 0 0 1-1-1.7v-.5a2 2 0 0 1 1-1.7l.2-.1a2 2 0 0 0 .7-2.7l-.2-.4a2 2 0 0 0-2.7-.7l-.2.1a2 2 0 0 1-2 0l-.4-.3a2 2 0 0 1-1-1.7V4a2 2 0 0 0-2-2z" />
+    </svg>
   )
 }

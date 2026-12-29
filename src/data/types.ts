@@ -170,8 +170,22 @@ export interface WaterLog {
   ml: number
 }
 
-export type PillShape = 'capsule' | 'round' | 'oval' | 'drops' | 'sachet'
+/** Las dos últimas formas son las del aparato dental. */
+export type PillShape = 'capsule' | 'round' | 'oval' | 'drops' | 'sachet' | 'aligner' | 'retainer'
 export type PillColor = 'blue' | 'green' | 'yellow' | 'orange' | 'red' | 'pink' | 'purple' | 'white'
+
+export type MedicationKind = 'med' | 'dental'
+export type DentalAction = 'put' | 'remove'
+
+/** Cambio de férula cada cierto número de días. */
+export interface AlignerChange {
+  everyDays: number
+  /** Fecha en la que se puso la férula actual. */
+  since: DateStr
+  /** Número de la férula actual y total del tratamiento (opcionales). */
+  current?: number
+  total?: number
+}
 
 export interface Medication {
   id: string
@@ -185,6 +199,12 @@ export interface Medication {
   days: Weekday[]
   active: boolean
   notes?: string
+  /** Si falta, 'med'. */
+  kind?: MedicationKind
+  /** Solo aparato dental: qué hacer a cada hora de `times`; si falta, 'put'. */
+  timeActions?: Record<string, DentalAction>
+  /** Solo aparato dental. */
+  alignerChange?: AlignerChange
 }
 
 /** Lo que pasó con una toma. Id determinista: medicamento + fecha + hora. Sin registro = pendiente. */

@@ -4,7 +4,7 @@
  * una promesa: el proxy del plugin parece "thenable".
  */
 import { Capacitor } from '@capacitor/core'
-import { DOSE_ACTION_TYPE, ID_RANGES, type Reminder, type ReminderGroup } from './lib/reminders'
+import { DENTAL_ACTION_TYPE, DOSE_ACTION_TYPE, ID_RANGES, type Reminder, type ReminderGroup } from './lib/reminders'
 
 export const CHANNEL_ID = 'recordatorios'
 export const DOSE_TAKEN_ACTION = 'tomada'
@@ -57,7 +57,7 @@ export interface NotificationActionEvent {
   extra: Record<string, string>
 }
 
-/** Canal, botón "Tomada" y listener de acciones. */
+/** Canal, botones "Tomada" y "Hecho" y listener de acciones. */
 export async function initNotifications(onAction: (event: NotificationActionEvent) => void): Promise<void> {
   if (!isNative()) return
   const { LocalNotifications } = await load()
@@ -68,14 +68,17 @@ export async function initNotifications(onAction: (event: NotificationActionEven
   await LocalNotifications.createChannel({
     id: CHANNEL_ID,
     name: 'Recordatorios',
-    description: 'Agua y medicación',
+    description: 'Agua, medicación y aparato dental',
     importance: 4,
     // Privado: el nombre de la medicación no se ve con el móvil bloqueado.
     visibility: 0,
     vibration: true,
   })
   await LocalNotifications.registerActionTypes({
-    types: [{ id: DOSE_ACTION_TYPE, actions: [{ id: DOSE_TAKEN_ACTION, title: 'Tomada', foreground: true }] }],
+    types: [
+      { id: DOSE_ACTION_TYPE, actions: [{ id: DOSE_TAKEN_ACTION, title: 'Tomada', foreground: true }] },
+      { id: DENTAL_ACTION_TYPE, actions: [{ id: DOSE_TAKEN_ACTION, title: 'Hecho', foreground: true }] },
+    ],
   })
 }
 
@@ -89,9 +92,9 @@ async function replaceNative(group: ReminderGroup, reminders: readonly Reminder[
   if (reminders.length === 0) return
   // Sin permiso no se programa: `schedule` lo pediría por su cuenta, sin que nadie lo haya tocado.
   if ((await checkPermission()) !== 'granted') return
-  // Solo las pastillas van a su hora exacta; el agua puede llegar unos minutos tarde y gasta menos.
+  // Las tomas y el aparato dental van a su hora exacta; el agua puede llegar unos minutos tarde y gasta menos.
   // Pedir puntualidad sin permiso abriría los ajustes del sistema en cada reprogramación.
-  const exact = group === 'meds' && (await canScheduleExact())
+  const exact = group !== 'water' && (await canScheduleExact())
   await LocalNotifications.schedule({
     notifications: reminders.map((r) => ({
       id: r.id,
@@ -113,7 +116,7 @@ export async function dismissDelivered(id: number): Promise<void> {
   await LocalNotifications.removeDeliveredNotificationsById({ ids: [id] })
 }
 
-const webQueue: Record<ReminderGroup, Reminder[]> = { water: [], meds: [] }
+const webQueue: Record<ReminderGroup, Reminder[]> = { water: [], meds: [], aligner: [] }
 let webShow: (reminder: Reminder) => void = () => {}
 
 /** Muestra los avisos web cuya hora ya llegó. */

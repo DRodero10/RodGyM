@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { RodGymDB } from '../../data/db'
-import { addWater, deleteMedication, removeWater, saveMedication, saveWaterSettings, setDoseTaken } from './healthRepo'
+import { addWater, changeAligner, deleteMedication, removeWater, saveMedication, saveWaterSettings, setDoseTaken } from './healthRepo'
 
 let db: RodGymDB
 beforeEach(async () => {
@@ -44,5 +44,29 @@ describe('medicación', () => {
     expect([await db.medications.count(), await db.medicationDoses.count()]).toEqual([0, 0])
     await setDoseTaken(db, id, '2026-12-09', '21:00', true)
     expect(await db.medicationDoses.count()).toBe(0)
+  })
+})
+
+describe('aparato dental', () => {
+  const dental = () => ({ ...draft(), kind: 'dental' as const, shape: 'aligner' as const, timeActions: { '08:00': 'remove' as const, '12:00': 'remove' as const } })
+  const alignerChange = { everyDays: 14, since: '2026-12-09', current: 5, total: 20 }
+
+  it('guarda una acción por hora y el cambio de férula', async () => {
+    const id = await saveMedication(db, { ...dental(), alignerChange })
+    expect(await db.medications.get(id)).toMatchObject({ kind: 'dental', timeActions: { '08:00': 'remove', '21:00': 'put' }, alignerChange })
+    expect(Object.keys((await db.medications.get(id))!.timeActions!)).toEqual(['08:00', '21:00'])
+    await changeAligner(db, id, { ...alignerChange, current: 6 })
+    expect((await db.medications.get(id))?.alignerChange?.current).toBe(6)
+  })
+  it('valida el cambio de férula', async () => {
+    const save = (patch: object) => saveMedication(db, { ...dental(), alignerChange: { ...alignerChange, ...patch } })
+    await expect(save({ everyDays: 0 })).rejects.toThrow('días')
+    await expect(save({ current: 21 })).rejects.toThrow('total')
+    await expect(save({ since: '' })).rejects.toThrow('fecha')
+  })
+  it('una medicación no guarda campos del aparato', async () => {
+    const id = await saveMedication(db, { ...draft(), alignerChange, timeActions: { '08:00': 'put' } })
+    const saved = (await db.medications.get(id))!
+    expect(['kind', 'timeActions', 'alignerChange'].filter((k) => k in saved)).toEqual([])
   })
 })

@@ -4,7 +4,7 @@
 
 App de salud (web pensada para el móvil y APK de Android): entreno, agua, medicación, sueño y pasos.
 
-- **Ver tu día de un vistazo** (pestaña **Inicio**): la semana, el entreno de hoy, el agua, la medicación y, en Android, los pasos y el sueño de tu reloj.
+- **Ver tu día de un vistazo** (pestaña **Inicio**): la semana, el entreno de hoy, el agua, la medicación (y el aparato dental) y, en Android, los pasos y el sueño de tu reloj.
 - **Controlar los días que vas al gimnasio**: (pestaña **Calendario**) calendario mensual con lo planificado frente a lo hecho.
 - **Tu rutina, a tu manera**: créala a mano o deja que el planificador te genere una según tus días, tu objetivo (fuerza, músculo, perder grasa…), tu nivel y tu material.
 - **Registrar el peso que levantas**: peso y repeticiones por serie, historial y récords por ejercicio.
@@ -17,6 +17,14 @@ Se publica con **GitHub Pages** y **tus datos se guardan solo en tu dispositivo*
 Pestañas: **Inicio** (hoy y la semana), **Calendario** (el mes), **Rutina** y **Progreso**.
 
 El tema es claro por defecto; en **Rutina → Ajustes → Tema** puedes elegir Claro, Oscuro o Según el móvil. En Android, los avisos de las tomas suenan a su hora exacta; los de agua pueden llegar unos minutos tarde.
+
+## Medicación y aparato dental
+
+En **Inicio → Medicación → Añadir** puedes apuntar una **medicación** o un **aparato dental** (férulas invisibles o retenedor).
+
+- En el aparato, cada hora es para **ponértelo** o **quitártelo**. Hay dos plantillas para empezar: retenedor de noche y férulas tras las comidas.
+- En Android, el aviso trae el botón **Hecho** y suena a su hora.
+- Con las férulas puedes pedir un aviso para **cambiar de férula** cada N días (14 por defecto), a las 09:00; al cambiarla, pulsa **Ya la he cambiado**.
 
 ## Pasos y sueño del reloj
 

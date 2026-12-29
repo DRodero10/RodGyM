@@ -3,14 +3,28 @@ import { useState } from 'react'
 import { db } from '../../data/db'
 import type { Medication } from '../../data/types'
 import { todayStr } from '../../lib/dates'
-import { doseNotificationId, doseStatus, dosesOn, type Dose, type DoseStatus } from '../../lib/reminders'
+import {
+  advanceAligner,
+  alignerNotificationId,
+  alignerSummary,
+  DENTAL_TEXT,
+  dentalAction,
+  doseNotificationId,
+  doseStatus,
+  dosesOn,
+  isDental,
+  isLastAligner,
+  type Dose,
+  type DoseStatus,
+} from '../../lib/reminders'
 import { runSafe } from '../../lib/runSafe'
 import { dismissDelivered } from '../../notifications'
+import { dismissToast, toast } from '../../ui/toastStore'
 import { Card } from '../../ui/Card'
 import { CardTitle } from '../../ui/CardTitle'
 import { CapsuleIcon } from '../../ui/icons'
 import { Button } from '../routine/controls'
-import { setDoseTaken } from './healthRepo'
+import { changeAligner, setDoseTaken } from './healthRepo'
 import { useNow } from './hooks'
 import { MedicationSheet } from './MedicationSheet'
 import { PillIcon } from './PillIcon'
@@ -23,10 +37,52 @@ const statusText: Record<DoseStatus, string> = {
   pending: 'Pendiente',
 }
 
+const dentalStatusText: Record<DoseStatus, string> = {
+  taken: 'Hecho',
+  skipped: 'Saltado',
+  late: 'Sin hacer',
+  pending: 'Pendiente',
+}
+
+function AlignerRow({ medication, today, named }: { medication: Medication; today: string; named: boolean }) {
+  const change = medication.alignerChange!
+  const advance = () =>
+    void runSafe(async () => {
+      await changeAligner(db, medication.id, advanceAligner(change, today))
+      await dismissDelivered(alignerNotificationId(medication.id))
+      const id = toast('Férula cambiada', {
+        action: {
+          label: 'Deshacer',
+          onClick: () => void runSafe(() => changeAligner(db, medication.id, change), 'No se pudo deshacer'),
+        },
+      })
+      // Los avisos con botón no se cierran solos.
+      setTimeout(() => dismissToast(id), 8000)
+    }, 'No se pudo guardar el cambio')
+
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <p className="min-w-0 text-xs text-muted [overflow-wrap:anywhere]">
+        {named && <span className="font-semibold">{medication.name}: </span>}
+        {alignerSummary(change, today)}
+      </p>
+      {!isLastAligner(change) && change.since !== today && (
+        <Button className="shrink-0 px-3! text-xs!" aria-label={`Ya la he cambiado (${medication.name})`} onClick={advance}>
+          Ya la he cambiado
+        </Button>
+      )}
+    </div>
+  )
+}
+
 function DoseRow({ dose, now }: { dose: Dose; now: Date }) {
   const { medication, time, date } = dose
   const status = doseStatus(dose, now)
   const taken = status === 'taken'
+  const dental = isDental(medication)
+  const title = dental ? DENTAL_TEXT[dentalAction(medication, time)] : medication.name
+  const label = (dental ? dentalStatusText : statusText)[status]
+  const details = dental ? [medication.name, medication.notes] : [medication.dose, medication.notes]
   const toggle = () =>
     void runSafe(async () => {
       await setDoseTaken(db, medication.id, date, time, !taken)
@@ -38,7 +94,7 @@ function DoseRow({ dose, now }: { dose: Dose; now: Date }) {
       <button
         type="button"
         aria-pressed={taken}
-        aria-label={`${medication.name}, ${time}, ${statusText[status]}. ${taken ? 'Deshacer' : 'Marcar como tomada'}`}
+        aria-label={`${dental ? `${title}, ${medication.name}` : title}, ${time}, ${label}. ${taken ? 'Deshacer' : dental ? 'Marcar como hecho' : 'Marcar como tomada'}`}
         onClick={toggle}
         className={`flex min-h-16 w-full items-center gap-3 rounded-xl border px-2 py-1.5 text-left ${
           status === 'late' ? 'border-danger/50 bg-danger/10' : 'border-line'
@@ -47,11 +103,11 @@ function DoseRow({ dose, now }: { dose: Dose; now: Date }) {
         <span className="num w-11 shrink-0 text-sm font-semibold">{time}</span>
         <PillIcon shape={medication.shape} color={medication.color} className={`size-11 transition-opacity ${taken ? 'opacity-50' : ''}`} />
         <span className="min-w-0 flex-1">
-          <span className={`block font-medium [overflow-wrap:anywhere] ${taken ? 'text-muted line-through' : ''}`}>{medication.name}</span>
+          <span className={`block font-medium [overflow-wrap:anywhere] ${taken ? 'text-muted line-through' : ''}`}>{title}</span>
           <span className="block text-xs text-muted [overflow-wrap:anywhere]">
-            {[medication.dose, medication.notes].filter(Boolean).join(' · ')}
+            {details.filter(Boolean).join(' · ')}
           </span>
-          {status === 'late' && <span className="block text-xs font-semibold text-danger">Sin tomar</span>}
+          {status === 'late' && <span className="block text-xs font-semibold text-danger">{label}</span>}
         </span>
         <span
           aria-hidden
@@ -82,6 +138,7 @@ export function PillsCard() {
   const { medications, logs } = data
   const doses = dosesOn(today, medications, logs)
   const taken = doses.filter((d) => d.log?.takenAt).length
+  const aligners = medications.filter((m) => m.active && isDental(m) && m.alignerChange)
 
   return (
     <Card className="flex flex-col gap-3">
@@ -98,7 +155,7 @@ export function PillsCard() {
       {medications.length === 0 ? (
         <div className="flex flex-col items-center gap-2 py-2 text-center">
           <PillIcon shape="capsule" color="green" className="size-16" />
-          <p className="text-sm text-muted">Apunta tus pastillas y te avisaremos a su hora.</p>
+          <p className="text-sm text-muted">Apunta tus pastillas o tu aparato dental y te avisaremos a su hora.</p>
         </div>
       ) : doses.length === 0 ? (
         <p className="text-sm text-muted">Hoy no toca ninguna toma.</p>
@@ -109,9 +166,12 @@ export function PillsCard() {
           ))}
         </ul>
       )}
+      {aligners.map((m) => (
+        <AlignerRow key={m.id} medication={m} today={today} named={aligners.length > 1} />
+      ))}
       <div className="flex gap-2">
         <Button kind={medications.length === 0 ? 'primary' : 'ghost'} className="flex-1" onClick={() => setEditing(null)}>
-          Añadir medicación
+          Añadir
         </Button>
         {medications.length > 0 && (
           <Button className="shrink-0" onClick={() => setListing(true)}>

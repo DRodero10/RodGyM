@@ -1,6 +1,6 @@
-/** Cálculo puro de los avisos de agua y de pastillas. Sin base de datos, DOM ni Capacitor. */
-import type { DateStr, Medication, MedicationDose, Profile } from '../data/types'
-import { addDays, todayStr, weekdayOf } from './dates'
+/** Cálculo puro de los avisos de agua, pastillas y aparato dental. Sin base de datos, DOM ni Capacitor. */
+import type { AlignerChange, DateStr, DentalAction, Medication, MedicationDose, Profile } from '../data/types'
+import { addDays, diffDays, todayStr, weekdayOf } from './dates'
 
 export const WATER_DEFAULTS = {
   goalMl: 2000,
@@ -20,15 +20,27 @@ export const WATER_LIMIT = 48
 /** Las tomas, para 7 días; con el agua queda por debajo de las 500 alarmas que admite Android. */
 export const DOSE_DAYS = 7
 export const DOSE_LIMIT = 400
+/** Un aviso de cambio de férula por aparato. */
+export const ALIGNER_LIMIT = 20
+export const ALIGNER_TIME = '09:00'
+export const ALIGNER_DEFAULT_DAYS = 14
 
 /** Cada tipo de aviso tiene su rango de ids: así se cancela uno sin tocar los otros. */
 export const ID_RANGES = {
   water: [1_000_000_000, 1_100_000_000],
   meds: [1_100_000_000, 2_100_000_000],
+  aligner: [2_100_000_000, 2_147_000_000],
 } as const
 export type ReminderGroup = keyof typeof ID_RANGES
 
 export const DOSE_ACTION_TYPE = 'dosis'
+/** Botón "Hecho" de los avisos del aparato dental. */
+export const DENTAL_ACTION_TYPE = 'aparato'
+
+export const DENTAL_TEXT: Record<DentalAction, string> = { put: 'Ponte el aparato', remove: 'Quítate el aparato' }
+
+export const isDental = (medication: Medication): boolean => medication.kind === 'dental'
+export const dentalAction = (medication: Medication, time: string): DentalAction => medication.timeActions?.[time] ?? 'put'
 
 export interface Reminder {
   id: number
@@ -150,13 +162,16 @@ export function doseStatus(dose: Dose, now: Date): DoseStatus {
   return atTime(dose.date, dose.time).getTime() < now.getTime() ? 'late' : 'pending'
 }
 
-/** Id de notificación estable de una toma (FNV-1a dentro del rango de pastillas). */
-export function doseNotificationId(id: string): number {
+/** FNV-1a dentro del rango del grupo. */
+function stableId(id: string, group: ReminderGroup): number {
   let hash = 0x811c9dc5
   for (let i = 0; i < id.length; i++) hash = Math.imul(hash ^ id.charCodeAt(i), 0x01000193)
-  const [base, end] = ID_RANGES.meds
+  const [base, end] = ID_RANGES[group]
   return base + ((hash >>> 0) % (end - base))
 }
+
+/** Id de notificación estable de una toma. */
+export const doseNotificationId = (id: string): number => stableId(id, 'meds')
 
 /** Avisos de las tomas sin marcar de los próximos `DOSE_DAYS` días (hoy incluido). */
 export function doseReminders(
@@ -170,12 +185,66 @@ export function doseReminders(
     .flatMap((date) => dosesOn(date, medications, logs))
     .filter((d) => !d.log?.takenAt && !d.log?.skipped && atTime(d.date, d.time).getTime() > now.getTime())
     .slice(0, limit)
-    .map((d) => ({
-      id: doseNotificationId(d.id),
-      at: atTime(d.date, d.time),
-      title: `💊 Toca tomar: ${d.medication.name}`,
-      body: d.medication.dose || `Toma de las ${d.time}`,
-      actionTypeId: DOSE_ACTION_TYPE,
-      extra: { kind: 'dose', medicationId: d.medication.id, date: d.date, time: d.time },
-    }))
+    .map((d) => {
+      const dental = isDental(d.medication)
+      return {
+        id: doseNotificationId(d.id),
+        at: atTime(d.date, d.time),
+        title: dental
+          ? `🦷 ${DENTAL_TEXT[dentalAction(d.medication, d.time)]}`
+          : `💊 Toca tomar: ${d.medication.name}`,
+        body: dental ? d.medication.name : d.medication.dose || `Toma de las ${d.time}`,
+        actionTypeId: dental ? DENTAL_ACTION_TYPE : DOSE_ACTION_TYPE,
+        extra: { kind: 'dose', medicationId: d.medication.id, date: d.date, time: d.time },
+      }
+    })
+}
+
+export const nextAlignerChange = (change: AlignerChange): DateStr => addDays(change.since, change.everyDays)
+
+/** Con la última férula puesta ya no hay más cambios. */
+export const isLastAligner = ({ current, total }: AlignerChange): boolean =>
+  current !== undefined && total !== undefined && current >= total
+
+/** La siguiente férula, puesta `today`. */
+export function advanceAligner(change: AlignerChange, today: DateStr): AlignerChange {
+  if (isLastAligner(change)) return change
+  return { ...change, since: today, current: change.current === undefined ? undefined : change.current + 1 }
+}
+
+/** "Férula 5 de 20 · cambio en 3 días". */
+export function alignerSummary(change: AlignerChange, today: DateStr): string {
+  const { current, total } = change
+  const name = current === undefined ? 'Férula' : `Férula ${current}${total === undefined ? '' : ` de ${total}`}`
+  if (isLastAligner(change)) return `${name} · es la última`
+  const days = diffDays(today, nextAlignerChange(change))
+  if (days > 1) return `${name} · cambio en ${days} días`
+  if (days === 1) return `${name} · cambio mañana`
+  if (days === 0) return `${name} · hoy toca cambiar`
+  return `${name} · cambio pendiente desde hace ${-days} ${days === -1 ? 'día' : 'días'}`
+}
+
+export const alignerNotificationId = (medicationId: string): number => stableId(medicationId, 'aligner')
+
+/** El próximo cambio de férula de cada aparato activo, a las 09:00, si aún no ha pasado. */
+export function alignerReminders(now: Date, medications: readonly Medication[]): Reminder[] {
+  return medications
+    .flatMap((medication) => {
+      const change = medication.alignerChange
+      if (!medication.active || !isDental(medication) || !change || isLastAligner(change)) return []
+      const at = atTime(nextAlignerChange(change), ALIGNER_TIME)
+      if (at.getTime() <= now.getTime()) return []
+      return [
+        {
+          id: alignerNotificationId(medication.id),
+          at,
+          title:
+            change.current === undefined ? '🦷 Toca cambiar de férula' : `🦷 Toca cambiar a la férula ${change.current + 1}`,
+          body: medication.name,
+          extra: { kind: 'aligner', medicationId: medication.id },
+        },
+      ]
+    })
+    .sort((a, b) => a.at.getTime() - b.at.getTime())
+    .slice(0, ALIGNER_LIMIT)
 }

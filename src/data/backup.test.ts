@@ -101,6 +101,28 @@ describe('salud en la copia', () => {
     expect(await d.medicationDoses.count()).toBe(1)
   })
 
+  it('ida y vuelta con un aparato dental; sin "kind" sigue siendo medicación', async () => {
+    await seedHealth(db)
+    await db.medications.put({
+      id: 'd1',
+      name: 'Férulas',
+      dose: '',
+      shape: 'aligner',
+      color: 'blue',
+      times: ['14:45'],
+      days: [1],
+      active: true,
+      kind: 'dental',
+      timeActions: { '14:45': 'put' },
+      alignerChange: { everyDays: 14, since: '2026-12-09', current: 5, total: 20 },
+    })
+    const d = await other()
+    await importData(await exportJson(db), d)
+    expect((await exportData(d)).data).toEqual((await exportData(db)).data)
+    expect((await d.medications.get('m1'))?.kind).toBeUndefined()
+    expect((await d.medications.get('d1'))?.alignerChange?.current).toBe(5)
+  })
+
   it('una copia antigua se importa y no borra el agua, las pastillas ni sus ajustes', async () => {
     await seed(db)
     const old = await oldBackup(db)
