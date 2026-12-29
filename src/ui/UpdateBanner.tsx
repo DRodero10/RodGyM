@@ -11,7 +11,7 @@ export function UpdateBanner({ className = '' }: { className?: string }) {
   return (
     <Card role="status" className={`animate-slide-up border-accent! ${className}`}>
       <p className="font-semibold">
-        Hay una versión nueva de RodGyM{' '}
+        Hay una versión nueva de RodSalud{' '}
         <span className="whitespace-nowrap">
           ({update.versionName} · {update.versionCode})
         </span>

@@ -7,10 +7,14 @@ import type { DateStr } from '../../data/types'
 import { addDays, formatLong, todayStr, weekdayOf } from '../../lib/dates'
 import { weekStart } from '../../lib/stats'
 import { Card } from '../../ui/Card'
+import { CardTitle } from '../../ui/CardTitle'
+import { DumbbellIcon } from '../../ui/icons'
 import { Loading } from '../../ui/Loading'
 import { ProgressBar } from '../../ui/ProgressBar'
 import { Mark } from '../calendar/CalendarPage'
 import type { DayCell } from '../calendar/grid'
+import { PillsCard } from '../health/PillsCard'
+import { WaterCard } from '../health/WaterCard'
 import { HealthSection } from './HealthSection'
 import { buildWeek, greeting, setProgress } from './week'
 
@@ -69,7 +73,7 @@ function WeekDay({ cell }: { cell: DayCell }) {
       aria-label={`${formatLong(cell.date)}: ${name}${cell.status ? `, ${statusLabel[cell.status]}` : ''}`}
       aria-current={cell.isToday ? 'date' : undefined}
       className={`flex min-h-20 min-w-0 flex-col items-center justify-between rounded-xl border py-1.5 ${
-        cell.isToday ? 'border-accent bg-moderate' : 'border-transparent'
+        cell.isToday ? 'border-accent bg-track' : 'border-transparent'
       } ${cell.isBeforeStart ? 'opacity-50' : ''}`}
     >
       <span aria-hidden className="text-[11px] font-semibold text-muted">
@@ -106,8 +110,10 @@ function TodayCard({ data }: { data: HomeData }) {
   }
   return (
     <Card>
-      <p className="text-xs font-bold uppercase tracking-wide text-accent">Entreno de hoy</p>
-      <h2 className="mt-1 text-2xl">{template?.name ?? 'Descanso'}</h2>
+      <CardTitle as="p" tone="accent" Icon={DumbbellIcon}>
+        Entreno de hoy
+      </CardTitle>
+      <h2 className="mt-2 text-2xl">{template?.name ?? 'Descanso'}</h2>
       {template ? (
         <p className="mt-1 text-sm text-muted">
           {exerciseCount} {exerciseCount === 1 ? 'ejercicio' : 'ejercicios'}
@@ -162,8 +168,8 @@ export function HomePage() {
 
           <TodayCard data={data} />
 
-          {/* SLOT: WaterCard */}
-          {/* SLOT: PillsCard */}
+          <WaterCard />
+          <PillsCard />
 
           <HealthSection />
         </>

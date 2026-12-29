@@ -21,7 +21,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
       }}
       // Un toque en el fondo oscuro llega al propio <dialog>.
       onClick={(e) => e.target === e.currentTarget && onClose()}
-      className="mx-auto mt-auto mb-0 max-h-[92dvh] w-full max-w-120 animate-slide-up overflow-y-auto overscroll-contain rounded-t-2xl border border-line bg-card p-0 text-fg backdrop:bg-black/60"
+      className="mx-auto mt-auto mb-0 max-h-[92dvh] w-full max-w-120 animate-slide-up overflow-y-auto overscroll-contain rounded-t-2xl border border-line bg-card p-0 text-fg"
     >
       <div className="flex flex-col gap-4 px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
         <div className="flex items-center justify-between gap-2">

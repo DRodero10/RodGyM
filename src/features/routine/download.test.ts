@@ -50,8 +50,8 @@ describe('downloadFile', () => {
       encoding: 'utf8',
     })
     expect(native.share).toHaveBeenCalledWith({
-      title: 'Guardar copia de RodGyM',
-      dialogTitle: 'Guardar copia de RodGyM',
+      title: 'Guardar copia de RodSalud',
+      dialogTitle: 'Guardar copia de RodSalud',
       files: ['file:///cache/copia.json'],
     })
   })

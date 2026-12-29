@@ -61,9 +61,8 @@ export function WeeklyChart({ weeks, goal }: { weeks: WeekCount[]; goal: number 
                   {w.days > 0 && (
                     <path
                       d={d}
-                      fill={SERIES_MAIN}
+                      style={{ fill: SERIES_MAIN, stroke: w.current ? SERIES_MAIN : 'none' }}
                       fillOpacity={w.current ? 0.35 : 1}
-                      stroke={w.current ? SERIES_MAIN : 'none'}
                       strokeWidth={1.5}
                     />
                   )}

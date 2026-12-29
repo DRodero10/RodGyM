@@ -25,7 +25,7 @@ export function PrivacyPage() {
       <Card>
         <h2 className="text-lg">Qué datos lee</h2>
         <p className="mt-2 text-sm text-muted">
-          Solo si tú lo permites, y solo en la app de Android, RodGyM lee de Health Connect tus <strong>pasos</strong> y tu{' '}
+          Solo si tú lo permites, y solo en la app de Android, RodSalud lee de Health Connect tus <strong>pasos</strong> y tu{' '}
           <strong>sueño</strong> (hora, duración y fases) para enseñártelos en Inicio. No escribe ni modifica nada en Health
           Connect.
         </p>
@@ -33,7 +33,7 @@ export function PrivacyPage() {
       <Card>
         <h2 className="text-lg">Dónde quedan</h2>
         <p className="mt-2 text-sm text-muted">
-          No salen del móvil: RodGyM no tiene servidor ni cuentas, no envía estos datos a nadie y no los usa para publicidad.
+          No salen del móvil: RodSalud no tiene servidor ni cuentas, no envía estos datos a nadie y no los usa para publicidad.
           Guarda en el móvil la última lectura para mostrarla mientras carga. Si tienes activada la copia de seguridad de
           Android, los datos de la app pueden incluirse en la copia de tu cuenta de Google.
         </p>
@@ -41,8 +41,8 @@ export function PrivacyPage() {
       <Card>
         <h2 className="text-lg">Cómo retirar el permiso</h2>
         <p className="mt-2 text-sm text-muted">
-          Abre Health Connect → Permisos de aplicaciones → RodGyM y desactiva los permisos. La app borra entonces la última
-          lectura la próxima vez que abras Inicio. También se borra todo al desinstalar RodGyM.
+          Abre Health Connect → Permisos de aplicaciones → RodSalud y desactiva los permisos. La app borra entonces la última
+          lectura la próxima vez que abras Inicio. También se borra todo al desinstalar RodSalud.
         </p>
         {native && (
           <button

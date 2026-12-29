@@ -6,10 +6,11 @@ import { useHealth } from '../../health/useHealth'
 import { weekdayOf } from '../../lib/dates'
 import { runSafe } from '../../lib/runSafe'
 import { Card } from '../../ui/Card'
+import { CardTitle } from '../../ui/CardTitle'
+import { MoonIcon, StepsIcon } from '../../ui/icons'
 
 const primary = 'min-h-11 w-full rounded-xl bg-accent px-4 text-sm font-semibold text-accent-fg'
 const secondary = 'min-h-11 w-full rounded-xl border border-line px-4 text-sm font-medium'
-const title = 'text-xs font-bold uppercase tracking-wide text-accent'
 const SYNC_HELP = 'Abre Samsung Health y activa la sincronización con Health Connect (Samsung Health → Ajustes → Health Connect).'
 
 function Notice({ heading, children }: { heading: string; children: ReactNode }) {
@@ -78,7 +79,7 @@ export function HealthSection() {
         {state.denied ? (
           <>
             <p>
-              RodGyM no tiene permiso. Concédelo en Health Connect → Permisos de aplicaciones → RodGyM, y permite Pasos y
+              RodSalud no tiene permiso. Concédelo en Health Connect → Permisos de aplicaciones → RodSalud, y permite Pasos y
               Sueño.
             </p>
             {settingsButton(primary)}
@@ -89,7 +90,7 @@ export function HealthSection() {
         ) : (
           <>
             <p>
-              RodGyM puede leer los pasos y el sueño que tu reloj guarda a través de Samsung Health. Solo en este móvil: solo
+              RodSalud puede leer los pasos y el sueño que tu reloj guarda a través de Samsung Health. Solo en este móvil: solo
               lee, y nada se envía a ningún servidor.
             </p>
             <button type="button" className={primary} onClick={() => void connect()}>
@@ -130,7 +131,7 @@ function Ring({ value }: { value: number }) {
   return (
     <div className="relative size-20 shrink-0">
       <svg viewBox="0 0 80 80" className="size-full -rotate-90" aria-hidden>
-        <circle cx="40" cy="40" r={r} fill="none" stroke="currentColor" strokeWidth="8" className="text-moderate" />
+        <circle cx="40" cy="40" r={r} fill="none" stroke="currentColor" strokeWidth="8" className="text-track" />
         {done > 0 && (
           <circle
             cx="40"
@@ -162,7 +163,9 @@ function StepsCard({ data, onConnect }: { data: HealthSnapshot; onConnect: () =>
 
   return (
     <Card>
-      <h2 className={title}>Pasos</h2>
+      <CardTitle tone="accent" Icon={StepsIcon}>
+        Pasos
+      </CardTitle>
       {!data.permissions.steps ? (
         <Missing what="los pasos" onConnect={onConnect} />
       ) : (
@@ -206,7 +209,7 @@ function StepsCard({ data, onConnect }: { data: HealthSnapshot; onConnect: () =>
           <ul aria-label="Pasos de los últimos 7 días" className="mt-2 flex gap-1.5">
             {data.days.map((d) => (
               <li key={d.date} className="flex min-w-0 flex-1 flex-col items-center gap-1" aria-label={`${d.date}: ${d.steps} pasos`}>
-                <div className="flex h-14 w-full items-end overflow-hidden rounded-md bg-moderate/50">
+                <div className="flex h-14 w-full items-end overflow-hidden rounded-md bg-track/60">
                   <div
                     className={`w-full rounded-md ${d.steps >= goal ? 'bg-accent' : 'bg-accent/45'}`}
                     style={{ height: `${(d.steps / max) * 100}%` }}
@@ -224,10 +227,10 @@ function StepsCard({ data, onConnect }: { data: HealthSnapshot; onConnect: () =>
 }
 
 const phases: { phase: SleepPhase; label: string; color: string }[] = [
-  { phase: 'deep', label: 'Profundo', color: 'bg-accent' },
-  { phase: 'rem', label: 'REM', color: 'bg-accent/65' },
-  { phase: 'light', label: 'Ligero', color: 'bg-accent/35' },
-  { phase: 'asleep', label: 'Dormido', color: 'bg-moderate' },
+  { phase: 'deep', label: 'Profundo', color: 'bg-sleep' },
+  { phase: 'rem', label: 'REM', color: 'bg-sleep/65' },
+  { phase: 'light', label: 'Ligero', color: 'bg-sleep/35' },
+  { phase: 'asleep', label: 'Dormido', color: 'bg-sleep-soft' },
   { phase: 'awake', label: 'Despierto', color: 'bg-muted' },
 ]
 
@@ -241,7 +244,9 @@ function SleepCard({ data, onConnect }: { data: HealthSnapshot; onConnect: () =>
 
   return (
     <Card>
-      <h2 className={title}>Sueño</h2>
+      <CardTitle tone="sleep" Icon={MoonIcon}>
+        Sueño
+      </CardTitle>
       {!data.permissions.sleep ? (
         <Missing what="el sueño" onConnect={onConnect} />
       ) : !night ? (
@@ -255,7 +260,7 @@ function SleepCard({ data, onConnect }: { data: HealthSnapshot; onConnect: () =>
           {present.length > 0 && (
             <>
               {/* Las fases en orden, de acostarse a levantarse. */}
-              <div aria-hidden className="mt-3 flex h-3 overflow-hidden rounded-full bg-moderate/50">
+              <div aria-hidden className="mt-3 flex h-3 overflow-hidden rounded-full bg-sleep-soft/50">
                 {night.stages.map((s, i) => (
                   <span key={i} className={phases.find((p) => p.phase === s.phase)!.color} style={{ flex: `${s.minutes} 1 0` }} />
                 ))}

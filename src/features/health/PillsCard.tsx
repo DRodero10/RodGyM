@@ -7,6 +7,8 @@ import { doseNotificationId, doseStatus, dosesOn, type Dose, type DoseStatus } f
 import { runSafe } from '../../lib/runSafe'
 import { dismissDelivered } from '../../notifications'
 import { Card } from '../../ui/Card'
+import { CardTitle } from '../../ui/CardTitle'
+import { CapsuleIcon } from '../../ui/icons'
 import { Button } from '../routine/controls'
 import { setDoseTaken } from './healthRepo'
 import { useNow } from './hooks'
@@ -84,7 +86,9 @@ export function PillsCard() {
   return (
     <Card className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-medium">Medicación</h2>
+        <CardTitle tone="pill" Icon={CapsuleIcon}>
+          Medicación
+        </CardTitle>
         {doses.length > 0 && (
           <span className="num text-sm text-muted">
             {taken} de {doses.length} hoy

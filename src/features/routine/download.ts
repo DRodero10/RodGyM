@@ -1,7 +1,7 @@
 import { Capacitor } from '@capacitor/core'
 import { toast } from '../../ui/toastStore'
 
-const SHARE_TITLE = 'Guardar copia de RodGyM'
+const SHARE_TITLE = 'Guardar copia de RodSalud'
 
 /**
  * Guarda un archivo JSON: en la web lo descarga; en la app Android abre el menú de compartir.

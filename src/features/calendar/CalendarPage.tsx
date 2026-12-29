@@ -54,7 +54,7 @@ function Cell({ cell, onOpen }: { cell: DayCell; onOpen: (d: string) => void }) 
         {cell.day}
         {cell.status && <Mark status={cell.status} />}
       </span>
-      <span className="mt-0.5 w-full overflow-hidden text-[9px] font-medium opacity-80">
+      <span className={`mt-0.5 w-full overflow-hidden text-[9px] font-medium ${cell.intensity === 'heavy' ? '' : 'opacity-80'}`}>
         {cell.nameLines.length ? (
           cell.nameLines.map((l, i) => (
             <span key={i} className="block overflow-hidden text-clip whitespace-nowrap">

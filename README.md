@@ -1,10 +1,10 @@
-# RodGyM
+# RodSalud
 
 👉 **Pruébala aquí: <https://drodero10.github.io/RodGyM/>**
 
-App web (mobile-first) para:
+App de salud (web pensada para el móvil y APK de Android): entreno, agua, medicación, sueño y pasos.
 
-- **Ver tu día de un vistazo** (pestaña **Inicio**): la semana, el entreno de hoy y, en Android, los pasos y el sueño de tu reloj.
+- **Ver tu día de un vistazo** (pestaña **Inicio**): la semana, el entreno de hoy, el agua, la medicación y, en Android, los pasos y el sueño de tu reloj.
 - **Controlar los días que vas al gimnasio**: (pestaña **Calendario**) calendario mensual con lo planificado frente a lo hecho.
 - **Tu rutina, a tu manera**: créala a mano o deja que el planificador te genere una según tus días, tu objetivo (fuerza, músculo, perder grasa…), tu nivel y tu material.
 - **Registrar el peso que levantas**: peso y repeticiones por serie, historial y récords por ejercicio.
@@ -16,15 +16,17 @@ Se publica con **GitHub Pages** y **tus datos se guardan solo en tu dispositivo*
 
 Pestañas: **Inicio** (hoy y la semana), **Calendario** (el mes), **Rutina** y **Progreso**.
 
+El tema es claro por defecto; en **Rutina → Ajustes → Tema** puedes elegir Claro, Oscuro o Según el móvil. En Android, los avisos de las tomas suenan a su hora exacta; los de agua pueden llegar unos minutos tarde.
+
 ## Pasos y sueño del reloj
 
-Solo en la app de Android (8.0 o posterior). RodGyM no habla con el reloj: lee lo que hay en **Health Connect**. Con un Galaxy Watch:
+Solo en la app de Android (8.0 o posterior). RodSalud no habla con el reloj: lee lo que hay en **Health Connect**. Con un Galaxy Watch:
 
 1. El reloj sincroniza con **Samsung Health** en el móvil.
 2. En Samsung Health → **Ajustes → Health Connect**, permite que escriba **Pasos** y **Sueño**. En Android 13 o anterior, instala antes [Health Connect](https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata).
-3. En RodGyM → **Inicio**, pulsa **Conectar con Health Connect** y permite leer Pasos y Sueño.
+3. En RodSalud → **Inicio**, pulsa **Conectar con Health Connect** y permite leer Pasos y Sueño.
 
-El objetivo de pasos (8.000) se cambia tocándolo en la tarjeta. «Anoche» es el sueño entre las 18:00 de ayer y las 14:00 de hoy. Si no salen datos, abre Samsung Health para que sincronice. Para retirar el permiso: Health Connect → Permisos de aplicaciones → RodGyM. Los datos no salen del móvil.
+El objetivo de pasos (8.000) se cambia tocándolo en la tarjeta. «Anoche» es el sueño entre las 18:00 de ayer y las 14:00 de hoy. Si no salen datos, abre Samsung Health para que sincronice. Para retirar el permiso: Health Connect → Permisos de aplicaciones → RodSalud. Los datos no salen del móvil.
 
 ## Apuntar las series
 
@@ -42,7 +44,7 @@ El objetivo de pasos (8.000) se cambia tocándolo en la tarjeta. «Anoche» es e
 
 1. Descarga **`rodgym.apk`** desde [Releases](https://github.com/DRodero10/RodGyM/releases) (la release *Última versión* es la de `main`; las `v*`, las numeradas).
 2. Ábrelo en el móvil. Android pedirá permitir **instalar apps de origen desconocido** a la app desde la que lo abres (navegador o gestor de archivos): acéptalo.
-3. Instala y abre RodGyM.
+3. Instala y abre RodSalud.
 
 La app de Android guarda sus datos aparte de la web. Para pasarlos: en la web, **Rutina → Guardar copia completa**; en la app, **Rutina → Restaurar copia** y elige ese archivo. En la app, al guardar una copia se abre el menú de compartir: elige Drive, Archivos, etc.
 
@@ -52,7 +54,7 @@ Las actualizaciones **se instalan encima** y conservan los datos solo si están 
 
 ## Pasar tu rutina con una IA
 
-¿Tienes tu rutina en unas notas, una foto o un PDF? Pídele a una IA (ChatGPT, Claude, Gemini…) que la convierta al formato de RodGyM y pásala a la app con **Rutina → Importar rutina**.
+¿Tienes tu rutina en unas notas, una foto o un PDF? Pídele a una IA (ChatGPT, Claude, Gemini…) que la convierta al formato de RodSalud y pásala a la app con **Rutina → Importar rutina**.
 Guía y prompt listo para copiar: [`docs/IMPORTAR-RUTINA.md`](docs/IMPORTAR-RUTINA.md).
 
 ## Desarrollo

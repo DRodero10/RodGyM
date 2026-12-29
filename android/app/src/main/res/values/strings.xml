@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">RodGyM</string>
-    <string name="title_activity_main">RodGyM</string>
+    <string name="app_name">RodSalud</string>
+    <string name="title_activity_main">RodSalud</string>
     <string name="package_name">io.github.drodero10.rodgym</string>
     <string name="custom_url_scheme">io.github.drodero10.rodgym</string>
 </resources>

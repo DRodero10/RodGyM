@@ -19,7 +19,7 @@ Ruta base: `http://localhost:4173/RodGyM/`. Empieza siempre con los datos del na
 
 ## 4. Instalar en la pantalla de inicio y abrir sin conexión · básico
 - Pasos: instalar (Chrome: menú → Instalar app / Añadir a pantalla de inicio; Safari: Compartir → Añadir a pantalla de inicio) → abrir desde el icono → repetir 1 y 2 → sin conexión (Android: quitar `adb reverse`; iOS: parar el servidor al final) → cerrar y reabrir.
-- Esperado: icono y nombre "RodGyM"; abre sin barra del navegador; respeta muesca y barra inferior; sin conexión abre con la fuente Plus Jakarta Sans y se puede registrar y borrar una serie.
+- Esperado: icono y nombre "RodSalud"; abre sin barra del navegador; respeta muesca y barra inferior; sin conexión abre con la fuente Plus Jakarta Sans y se puede registrar y borrar una serie.
 - Ficheros: vite.config.ts, index.html, src/pwa.ts, public/
 
 ## 5. Cardio y día de descanso
@@ -44,7 +44,7 @@ Ruta base: `http://localhost:4173/RodGyM/`. Empieza siempre con los datos del na
 
 ## 9. Importar y exportar rutina
 - Pasos: Rutina → Importar rutina → pegar el JSON de prueba de config.md → Revisar → Reemplazar mi rutina; repetir con "Añadir a mi rutina"; pegar un JSON sin "nombre" en un ejercicio; Exportar mi rutina.
-- Esperado: vista previa con "nuevo" en los ejercicios fuera del catálogo; tras añadir aparece "(2)"; el JSON inválido muestra el error con su ruta sin romper; la exportación descarga `rodgym-rutina.json`.
+- Esperado: vista previa con "nuevo" en los ejercicios fuera del catálogo; tras añadir aparece "(2)"; el JSON inválido muestra el error con su ruta sin romper; la exportación descarga `rodsalud-rutina.json`.
 - Ficheros: src/features/routine/ImportRoutine.tsx, src/data/routineFile.ts
 
 ## 10. Borrar rutina y copia de seguridad

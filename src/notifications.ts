@@ -89,8 +89,9 @@ async function replaceNative(group: ReminderGroup, reminders: readonly Reminder[
   if (reminders.length === 0) return
   // Sin permiso no se programa: `schedule` lo pediría por su cuenta, sin que nadie lo haya tocado.
   if ((await checkPermission()) !== 'granted') return
+  // Solo las pastillas van a su hora exacta; el agua puede llegar unos minutos tarde y gasta menos.
   // Pedir puntualidad sin permiso abriría los ajustes del sistema en cada reprogramación.
-  const exact = await canScheduleExact()
+  const exact = group === 'meds' && (await canScheduleExact())
   await LocalNotifications.schedule({
     notifications: reminders.map((r) => ({
       id: r.id,

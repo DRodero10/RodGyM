@@ -29,7 +29,7 @@ const TABS: [Tab, string][] = [
 ]
 
 async function downloadRoutine() {
-  await downloadFile('rodgym-rutina.json', await exportRoutineJson(db))
+  await downloadFile('rodsalud-rutina.json', await exportRoutineJson(db))
   // Evita que un doble toque descargue dos archivos.
   await new Promise((r) => setTimeout(r, 800))
 }

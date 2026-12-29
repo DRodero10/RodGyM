@@ -5,6 +5,8 @@ import { todayStr } from '../../lib/dates'
 import { formatMl, waterSettings } from '../../lib/reminders'
 import { runSafe } from '../../lib/runSafe'
 import { Card } from '../../ui/Card'
+import { CardTitle } from '../../ui/CardTitle'
+import { DropIcon } from '../../ui/icons'
 import { dismissToast, toast } from '../../ui/toastStore'
 import { Button } from '../routine/controls'
 import { addWater, removeWater } from './healthRepo'
@@ -19,7 +21,7 @@ function Glass({ ratio }: { ratio: number }) {
   const clip = useId()
   const level = 122 - Math.min(1, ratio) * 112
   return (
-    <svg viewBox="0 0 100 128" className="h-32 w-25 shrink-0 text-accent" aria-hidden>
+    <svg viewBox="0 0 100 128" className="h-32 w-25 shrink-0 text-water" aria-hidden>
       <style>{'@keyframes water-wave{to{translate:-50px 0}}'}</style>
       <clipPath id={clip}>
         <path d={GLASS} />
@@ -67,7 +69,9 @@ export function WaterCard() {
   return (
     <Card className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-medium">Agua</h2>
+        <CardTitle tone="water" Icon={DropIcon}>
+          Agua
+        </CardTitle>
         <button type="button" className="-my-2 min-h-11 rounded-xl px-2 text-sm text-muted underline" onClick={() => setOpen(true)}>
           Ajustes de agua
         </button>
@@ -80,7 +84,7 @@ export function WaterCard() {
             <span className="text-sm text-muted"> / {formatMl(settings.goalMl)} ml</span>
           </p>
           {done ? (
-            <p className="mt-2 inline-block animate-pop rounded-full bg-accent px-3 py-1 text-sm font-semibold text-accent-fg">
+            <p className="mt-2 inline-block animate-pop rounded-full bg-water px-3 py-1 text-sm font-semibold text-accent-fg">
               🎉 ¡Objetivo cumplido!
             </p>
           ) : (
@@ -89,7 +93,7 @@ export function WaterCard() {
         </div>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <Button kind="primary" className="px-2!" onClick={() => add(settings.glassMl)}>
+        <Button kind="primary" className="bg-water! px-2!" onClick={() => add(settings.glassMl)}>
           + Vaso {formatMl(settings.glassMl)} ml
         </Button>
         <Button className="px-2!" onClick={() => add(settings.bottleMl)}>

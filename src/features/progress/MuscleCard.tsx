@@ -34,7 +34,7 @@ export function MuscleCard({ sets: setLogs, sessions, exercises, today }: Props)
   return (
     <Card>
       <h2 className="text-lg font-semibold">Músculos trabajados</h2>
-      <p className="text-xs text-muted">Cuanto más brillo, más series</p>
+      <p className="text-xs text-muted">Cuanto más intenso el color, más series</p>
 
       <div className="mt-3 grid grid-cols-3 gap-2" role="group" aria-label="Periodo">
         {PERIODS.map((p) => (

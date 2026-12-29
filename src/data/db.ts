@@ -82,7 +82,7 @@ export type TableName = (typeof TABLE_NAMES)[number]
 export function watchDbEvents(database: RodGymDB): void {
   let blockedToast: number | undefined
   database.on('blocked', () => {
-    blockedToast = toast('Cierra las otras pestañas o ventanas de RodGyM para continuar', { persistent: true })
+    blockedToast = toast('Cierra las otras pestañas o ventanas de RodSalud para continuar', { persistent: true })
   })
   database.on(
     'ready',

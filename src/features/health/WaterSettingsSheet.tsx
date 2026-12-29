@@ -67,7 +67,7 @@ export function WaterSettingsSheet({ settings, onClose }: { settings: WaterSetti
           <p className="text-xs text-muted">Al apuntar agua, el siguiente aviso se retrasa. Con el objetivo cumplido no avisa más ese día.</p>
         </>
       )}
-      <ReminderNotes />
+      <ReminderNotes water />
     </Sheet>
   )
 }

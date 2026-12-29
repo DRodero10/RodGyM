@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://drodero10.github.io/RodGyM/rutina.schema.json",
-  "title": "Rutina RodGyM (formato rodgym-rutina v1)",
-  "description": "Formato para importar una rutina de entrenamiento en RodGyM.",
+  "title": "Rutina RodSalud (formato rodgym-rutina v1)",
+  "description": "Formato para importar una rutina de entrenamiento en RodSalud.",
   "type": "object",
   "required": ["formato", "version", "dias"],
   "additionalProperties": true,

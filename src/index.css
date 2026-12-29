@@ -2,29 +2,109 @@
 /* Fuente autoalojada (variable 200-800): sin peticiones a terceros. */
 @import "@fontsource-variable/plus-jakarta-sans";
 
+/* Los colores viven en variables por tema (abajo); Tailwind solo les pone nombre. */
 @theme {
-  --color-bg: #0e120f;
-  --color-card: #161c17;
-  --color-line: #252e27;
-  --color-fg: #e8ede6;
-  --color-muted: #94a093;
-  --color-accent: #c6f432;
-  --color-accent-fg: #0e120f;
-  --color-moderate: #2a3a26;
-  --color-danger: #e5645a;
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-line: var(--line);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-moderate: var(--moderate);
+  --color-track: var(--track);
+  --color-danger: var(--danger);
+  --color-water: var(--water);
+  --color-sleep: var(--sleep);
+  --color-sleep-soft: var(--sleep-soft);
+  --color-pill: var(--pill);
   --font-sans: "Plus Jakarta Sans Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
   /* Radios: celdas 10, controles 14, tarjetas 20 */
   --radius-lg: 0.625rem;
   --radius-xl: 0.875rem;
   --radius-2xl: 1.25rem;
-  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.03), 0 8px 24px -12px rgb(0 0 0 / 0.55);
+  --shadow-card: var(--card-shadow);
 
   --ease-app: cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-fade-in: fade-in 0.25s ease-out backwards;
   --animate-slide-up: slide-up 0.4s var(--ease-app) backwards;
   --animate-pop: pop 0.3s var(--ease-app);
   --animate-shimmer: shimmer 1.4s linear infinite;
+}
+
+/*
+ * Temas. El claro es el de por defecto (también sin data-theme); data-theme lo pone index.html
+ * antes de pintar y src/theme.ts al cambiar el ajuste. --bg coincide con BACKGROUND en src/theme.ts.
+ */
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f5f1;
+  --card: #ffffff;
+  --line: #d9ded5;
+  --fg: #16201a;
+  --muted: #55625a;
+  --accent: #147a3c;
+  --accent-fg: #ffffff;
+  --moderate: #fcebbb;
+  --track: #dfeee2;
+  --danger: #b83a32;
+  --water: #0a66c2;
+  --sleep: #5747c9;
+  --sleep-soft: #dcd8f8;
+  --pill: #c2493a;
+  --card-shadow: 0 1px 2px rgb(22 32 26 / 0.05), 0 10px 24px -18px rgb(22 32 26 / 0.28);
+  --glow-1: rgb(34 160 90 / 0.1);
+  --glow-2: rgb(30 130 220 / 0.07);
+  --tabbar: rgb(255 255 255 / 0.88);
+  --overlay: rgb(22 32 26 / 0.4);
+  --series-main: #15803d;
+  --series-1rm: #6d5ae0;
+  --body-base: #e8ebe5;
+  --body-neutral: #dfe3dc;
+  --body-edge: #aab2a7;
+  --body-l0: #ced4ca;
+  --body-l1: #a9dfb8;
+  --body-l2: #62c283;
+  --body-l3: #269150;
+  --body-l4: #0d5c2c;
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2355625a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0e120f;
+  --card: #161c17;
+  --line: #252e27;
+  --fg: #e8ede6;
+  --muted: #94a093;
+  --accent: #c6f432;
+  --accent-fg: #0e120f;
+  --moderate: #2a3a26;
+  --track: #2a3a26;
+  --danger: #e5645a;
+  /* En oscuro todo va en lima. */
+  --water: #c6f432;
+  --sleep: #c6f432;
+  --sleep-soft: #2a3a26;
+  --pill: #c6f432;
+  --card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.03), 0 8px 24px -12px rgb(0 0 0 / 0.55);
+  --glow-1: rgb(198 244 50 / 0.13);
+  --glow-2: rgb(90 160 80 / 0.09);
+  --tabbar: rgb(14 18 15 / 0.86);
+  --overlay: rgb(0 0 0 / 0.6);
+  --series-main: #8aab1e;
+  --series-1rm: #8b7cf6;
+  --body-base: #1c241e;
+  --body-neutral: #232c25;
+  --body-edge: #3b473d;
+  --body-l0: #2b342d;
+  --body-l1: color-mix(in oklab, var(--accent) 28%, var(--card));
+  --body-l2: color-mix(in oklab, var(--accent) 48%, var(--card));
+  --body-l3: color-mix(in oklab, var(--accent) 72%, var(--card));
+  --body-l4: var(--accent);
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2394a093' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
 }
 
 @keyframes fade-in {
@@ -64,7 +144,6 @@
   html {
     min-height: 100%;
     background-color: var(--color-bg);
-    color-scheme: dark;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
@@ -87,7 +166,7 @@
     -webkit-font-smoothing: antialiased;
   }
 
-  /* Resplandor verde arriba (capa fija: background-attachment falla en iOS). */
+  /* Resplandor de color arriba (capa fija: background-attachment falla en iOS). */
   body::before {
     content: "";
     position: fixed;
@@ -95,8 +174,8 @@
     z-index: -1;
     pointer-events: none;
     background:
-      radial-gradient(120% 55% at 85% -5%, rgb(198 244 50 / 0.13), transparent 70%),
-      radial-gradient(90% 40% at 0% 0%, rgb(90 160 80 / 0.09), transparent 70%);
+      radial-gradient(120% 55% at 85% -5%, var(--glow-1), transparent 70%),
+      radial-gradient(90% 40% at 0% 0%, var(--glow-2), transparent 70%);
   }
 
   /* Red de seguridad: un nombre largo sin espacios no puede ensanchar la página. */
@@ -166,7 +245,7 @@
   textarea:focus-visible,
   select:focus-visible {
     border-color: var(--color-accent);
-    box-shadow: 0 0 0 3px rgb(198 244 50 / 0.2);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 20%, transparent);
   }
 
   input[type="checkbox"] {
@@ -221,7 +300,7 @@ h1.text-2xl {
 select {
   appearance: none;
   padding-right: 2.5rem;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2394a093' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  background-image: var(--select-chevron);
   background-repeat: no-repeat;
   background-position: right 0.75rem center;
 }
@@ -233,6 +312,10 @@ select {
   textarea {
     font-size: 16px;
   }
+}
+
+dialog::backdrop {
+  background-color: var(--overlay, rgb(0 0 0 / 0.5));
 }
 
 /* Control segmentado y selecciones */
@@ -292,7 +375,7 @@ input.text-xl::placeholder {
   }
 
   .tabbar {
-    background-color: rgb(14 18 15 / 0.86);
+    background-color: var(--tabbar);
     -webkit-backdrop-filter: blur(18px) saturate(1.5);
     backdrop-filter: blur(18px) saturate(1.5);
   }

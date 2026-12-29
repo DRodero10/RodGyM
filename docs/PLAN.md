@@ -1,4 +1,4 @@
-# RodGyM — Plan del proyecto
+# RodSalud (antes RodGyM) — Plan del proyecto
 
 ## 1. Objetivo
 

@@ -45,7 +45,7 @@ export function parseBackup(input: string | unknown): BackupFile {
   }
   const b = obj as Partial<BackupFile> | null
   if (!b || typeof b !== 'object' || b.app !== 'RodGyM' || typeof b.data !== 'object' || !b.data) {
-    throw new Error('El archivo no es una copia de seguridad de RodGyM.')
+    throw new Error('El archivo no es una copia de seguridad de RodSalud.')
   }
   if (typeof b.schemaVersion !== 'number' || b.schemaVersion > SCHEMA_VERSION) {
     throw new Error('La copia es de una versión más nueva de la app.')

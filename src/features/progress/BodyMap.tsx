@@ -2,13 +2,9 @@ import type { KeyboardEvent } from 'react'
 import { muscleLevel, type Muscle } from '../../lib/stats'
 import { BACK, FRONT, HEAD, SILHOUETTE, VIEW_BOX, type BodyView } from './bodyPaths'
 
-const lime = (percent: number) => `color-mix(in oklab, var(--color-accent) ${percent}%, var(--color-card))`
+/** Relleno por nivel de intensidad (0 = sin entrenar). Colores por tema en index.css. */
+export const LEVEL_FILL = [0, 1, 2, 3, 4].map((level) => `var(--body-l${level})`)
 
-/** Relleno por nivel de intensidad (0 = sin entrenar). */
-export const LEVEL_FILL = ['#2b342d', lime(28), lime(48), lime(72), 'var(--color-accent)'] as const
-
-const BASE = '#1c241e'
-const EDGE = '#3b473d'
 const MIRROR = 'matrix(-1 0 0 1 200 0)'
 
 const setsText = (n: number) => (n === 1 ? '1 serie' : `${n} series`)
@@ -32,19 +28,19 @@ function Figure({ view, sets, max, selected, onSelect }: Props & { view: BodyVie
     <figure className="min-w-0 flex-1">
       <svg viewBox={VIEW_BOX} className="block h-auto w-full" role="group" aria-label={`Cuerpo visto de ${view.name === 'Frente' ? 'frente' : 'espalda'}`}>
         {/* Primero el contorno y encima el relleno, para que no se marque el eje central. */}
-        <g fill="none" stroke={EDGE} strokeWidth={2.5} strokeLinejoin="round" aria-hidden="true">
+        <g fill="none" style={{ stroke: 'var(--body-edge)' }} strokeWidth={2.5} strokeLinejoin="round" aria-hidden="true">
           <path d={HEAD} />
           {sides.map((t, i) => (
             <path key={i} d={SILHOUETTE} transform={t} />
           ))}
         </g>
-        <g fill={BASE} aria-hidden="true">
+        <g style={{ fill: 'var(--body-base)' }} aria-hidden="true">
           {sides.map((t, i) => (
             <path key={i} d={SILHOUETTE} transform={t} />
           ))}
           <path d={HEAD} />
           {sides.map((t, i) => (
-            <g key={i} transform={t} fill="#232c25">
+            <g key={i} transform={t} style={{ fill: 'var(--body-neutral)' }}>
               {view.neutral.map((d) => (
                 <path key={d} d={d} />
               ))}

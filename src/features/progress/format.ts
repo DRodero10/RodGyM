@@ -2,9 +2,9 @@ import type { DateStr } from '../../data/types'
 import { parseDate } from '../../lib/dates'
 import type { Metric } from '../../lib/stats'
 
-/** Colores de las series: el lima del tema, oscurecido, y un violeta. Validados sobre --color-card. */
-export const SERIES_MAIN = '#8aab1e'
-export const SERIES_1RM = '#8b7cf6'
+/** Colores de las series (verde y violeta, por tema en index.css). Validados sobre --card en los dos. */
+export const SERIES_MAIN = 'var(--series-main)'
+export const SERIES_1RM = 'var(--series-1rm)'
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 

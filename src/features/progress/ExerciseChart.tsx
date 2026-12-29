@@ -120,7 +120,7 @@ export function ExerciseChart({ exercise }: { exercise: ExerciseProgress }) {
                 <polyline
                   points={points.map((p) => `${x(p)},${y(s.value(p))}`).join(' ')}
                   fill="none"
-                  stroke={s.color}
+                  style={{ stroke: s.color }}
                   strokeWidth={2}
                   strokeLinejoin="round"
                   strokeLinecap="round"
@@ -133,7 +133,7 @@ export function ExerciseChart({ exercise }: { exercise: ExerciseProgress }) {
                         cx={x(p)}
                         cy={y(s.value(p))}
                         r={i === index ? 5 : 4}
-                        fill={s.color}
+                        style={{ fill: s.color }}
                         className="stroke-card"
                         strokeWidth={2}
                       />

@@ -1,19 +1,19 @@
-# Pasar tu rutina a RodGyM con una IA
+# Pasar tu rutina a RodSalud con una IA
 
-¿Tienes tu rutina en unas notas, en una foto o en un PDF? Con una IA (ChatGPT, Claude, Gemini…) puedes convertirla en un archivo que RodGyM entiende, sin escribir nada a mano.
+¿Tienes tu rutina en unas notas, en una foto o en un PDF? Con una IA (ChatGPT, Claude, Gemini…) puedes convertirla en un archivo que RodSalud entiende, sin escribir nada a mano.
 
 ## Pasos
 
 1. **Copia el prompt** de la sección siguiente (botón de copiar del bloque de código).
 2. **Pégalo en la IA** y, en el mismo mensaje o justo después, añade tu rutina: escribe el texto, pega tus notas o adjunta una foto o un PDF.
 3. **Descarga el archivo `mi-rutina.json`** que te dé la IA. Si no puede crear archivos, te dará el texto en un bloque de código: cópialo entero.
-4. **En RodGyM**: pestaña **Rutina → Importar rutina** → elige el archivo o pega el texto → **Revisar** → **Importar**.
+4. **En RodSalud**: pestaña **Rutina → Importar rutina** → elige el archivo o pega el texto → **Revisar** → **Importar**.
 5. **Revisa y ajusta** en el editor. Si la IA no asignó días de la semana, hazlo en la pestaña **Semana**.
 
 ## El prompt
 
 ````text
-Convierte mi rutina de gimnasio al formato "rodgym-rutina" para importarla en la app RodGyM.
+Convierte mi rutina de gimnasio al formato "rodgym-rutina" para importarla en la app RodSalud.
 
 REGLAS
 - Responde SOLO con JSON válido: sin comentarios, sin comas finales, sin texto antes ni después.
@@ -106,4 +106,4 @@ Mi rutina:
 
 ## Privacidad
 
-Tu rutina se guarda **solo en tu dispositivo**; RodGyM no tiene servidor ni cuentas. Lo que pegues o adjuntes en la IA lo procesa ese servicio según su propia política de privacidad, así que no incluyas datos personales que no quieras compartir (para convertir una rutina no hacen falta).
+Tu rutina se guarda **solo en tu dispositivo**; RodSalud no tiene servidor ni cuentas. Lo que pegues o adjuntes en la IA lo procesa ese servicio según su propia política de privacidad, así que no incluyas datos personales que no quieras compartir (para convertir una rutina no hacen falta).

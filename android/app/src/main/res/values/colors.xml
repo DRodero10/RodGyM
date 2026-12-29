@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Verde oscuro de fondo y lima de acento del tema web (src/index.css). -->
-    <color name="rodgym_background">#0e120f</color>
-    <color name="colorPrimary">#0e120f</color>
-    <color name="colorPrimaryDark">#0e120f</color>
-    <color name="colorAccent">#c6f432</color>
+    <!-- Fondo y acento del tema claro (src/index.css), el de por defecto. -->
+    <color name="rodgym_background">#f4f5f1</color>
+    <color name="colorPrimary">#147a3c</color>
+    <color name="colorPrimaryDark">#f4f5f1</color>
+    <color name="colorAccent">#147a3c</color>
 </resources>

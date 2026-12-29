@@ -22,7 +22,7 @@ describe('avisos de la base de datos', () => {
     const database = new RodGymDB('bloqueada')
     watchDbEvents(database)
     const opening = database.open()
-    await vi.waitFor(() => expect(messages()).toEqual(['Cierra las otras pestañas o ventanas de RodGyM para continuar']))
+    await vi.waitFor(() => expect(messages()).toEqual(['Cierra las otras pestañas o ventanas de RodSalud para continuar']))
     old.close()
     await opening
     expect(messages()).toEqual([])
