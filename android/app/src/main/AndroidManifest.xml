@@ -72,6 +72,8 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 
     <!-- Health Connect: solo leer pasos y sueño. -->
+    <!-- Historial: leer datos de más de 30 días antes de dar permiso. -->
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />
     <uses-permission android:name="android.permission.health.READ_STEPS" />
     <uses-permission android:name="android.permission.health.READ_SLEEP" />
 

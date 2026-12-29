@@ -6,6 +6,8 @@ import { CalendarPage } from '../features/calendar/CalendarPage'
 import { DayPage } from '../features/day/DayPage'
 import { HomePage } from '../features/home/HomePage'
 import { PrivacyPage } from '../features/home/PrivacyPage'
+import { SleepHistoryPage } from '../features/healthHistory/SleepHistoryPage'
+import { StepsHistoryPage } from '../features/healthHistory/StepsHistoryPage'
 import { RoutinePage } from '../features/routine/RoutinePage'
 import { ProgressPage } from '../features/progress/ProgressPage'
 import { todayStr } from '../lib/dates'
@@ -26,6 +28,8 @@ export function App() {
         <Routes>
           {/* Sin pestañas: también la abre Health Connect (PrivacyActivity). */}
           <Route path="privacidad" element={<PrivacyPage />} />
+          <Route path="pasos" element={<StepsHistoryPage />} />
+          <Route path="sueno" element={<SleepHistoryPage />} />
           <Route element={<Layout />}>
             <Route index element={<HomePage />} />
             <Route path="calendario" element={<CalendarPage />} />

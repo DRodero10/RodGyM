@@ -36,6 +36,8 @@ Solo en la app de Android (8.0 o posterior). RodSalud no habla con el reloj: lee
 
 El objetivo de pasos (8.000) se cambia tocándolo en la tarjeta. «Anoche» es el sueño entre las 18:00 de ayer y las 14:00 de hoy. Si no salen datos, abre Samsung Health para que sincronice. Para retirar el permiso: Health Connect → Permisos de aplicaciones → RodSalud. Los datos no salen del móvil.
 
+**Historial de pasos y sueño.** Al tocar las tarjetas Pasos o Sueño de Inicio se abre su historial de 7 días, 30 días o 3 meses: resumen (medias, mejor día, racha de objetivo, horas medias de acostarse y levantarse, fases), gráfico, tabla y lista día a día. RodSalud guarda en el móvil un resumen por día (hasta 400), así que sigue viéndose aunque Health Connect ya no devuelva esos datos; se borra desde Privacidad. Para leer datos de más de un mes antes de conectar hay que conceder el permiso de historial de Health Connect, disponible solo en versiones recientes.
+
 ## Apuntar las series
 
 - El peso sale relleno con el de la última vez; las repeticiones, con **Rutina → Ajustes → Repeticiones por defecto** (10 si no lo cambias). Los ejercicios por tiempo salen con los segundos de la rutina.

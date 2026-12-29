@@ -51,6 +51,13 @@ export function useHealth() {
     await refresh()
   }, [refresh])
 
+  useRefreshOnResume(refresh)
+
+  return { state, refresh, connect }
+}
+
+/** Llama a `refresh` al montar y cada vez que se vuelve a la app (solo en el APK). */
+export function useRefreshOnResume(refresh: () => Promise<unknown>) {
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
     void refresh()
@@ -67,6 +74,4 @@ export function useHealth() {
       remove?.()
     }
   }, [refresh])
-
-  return { state, refresh, connect }
 }

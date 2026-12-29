@@ -1,13 +1,14 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { openSettings, saveStepGoal, stepGoal, STORE_URL, type HealthSnapshot } from '../../health/healthData'
-import { formatDuration, formatSteps, type SleepPhase } from '../../health/logic'
+import { formatDuration, formatSteps } from '../../health/logic'
 import { useHealth } from '../../health/useHealth'
 import { weekdayOf } from '../../lib/dates'
 import { runSafe } from '../../lib/runSafe'
 import { Card } from '../../ui/Card'
 import { CardTitle } from '../../ui/CardTitle'
 import { MoonIcon, StepsIcon } from '../../ui/icons'
+import { clockOf, sleepPhases } from '../healthHistory/sleepPhases'
 
 const primary = 'min-h-11 w-full rounded-xl bg-accent px-4 text-sm font-semibold text-accent-fg'
 const secondary = 'min-h-11 w-full rounded-xl border border-line px-4 text-sm font-medium'
@@ -112,9 +113,25 @@ export function HealthSection() {
   )
 }
 
+/** Tarjeta que abre el historial al tocarla: el enlace la cubre y los controles van por encima. */
+function HistoryCard({ to, label, title, children }: { to: string; label: string; title: ReactNode; children: ReactNode }) {
+  return (
+    <Card className="relative">
+      <Link to={to} aria-label={label} className="absolute inset-0 rounded-2xl active:bg-fg/5" />
+      <div className="flex items-center justify-between gap-2">
+        {title}
+        <span aria-hidden className="text-2xl leading-none text-muted">
+          ›
+        </span>
+      </div>
+      {children}
+    </Card>
+  )
+}
+
 function Missing({ what, onConnect }: { what: string; onConnect: () => Promise<void> }) {
   return (
-    <div className="mt-2 space-y-2">
+    <div className="relative mt-2 space-y-2">
       <p className="text-sm text-muted">Falta el permiso para leer {what}.</p>
       <button type="button" className={secondary} onClick={() => void onConnect()}>
         Conceder permiso
@@ -162,10 +179,15 @@ function StepsCard({ data, onConnect }: { data: HealthSnapshot; onConnect: () =>
   const valid = Number.isInteger(parsed) && parsed >= 500 && parsed <= 100_000
 
   return (
-    <Card>
-      <CardTitle tone="accent" Icon={StepsIcon}>
-        Pasos
-      </CardTitle>
+    <HistoryCard
+      to="/pasos"
+      label="Ver historial de pasos"
+      title={
+        <CardTitle tone="accent" Icon={StepsIcon}>
+          Pasos
+        </CardTitle>
+      }
+    >
       {!data.permissions.steps ? (
         <Missing what="los pasos" onConnect={onConnect} />
       ) : (
@@ -175,7 +197,7 @@ function StepsCard({ data, onConnect }: { data: HealthSnapshot; onConnect: () =>
               <p className="text-4xl font-bold leading-none">{formatSteps(today)}</p>
               <button
                 type="button"
-                className="mt-1 min-h-11 text-left text-sm text-muted underline"
+                className="relative mt-1 min-h-11 text-left text-sm text-muted underline"
                 onClick={() => setDraft(draft === null ? String(goal) : null)}
               >
                 Objetivo: {formatSteps(goal)}
@@ -185,7 +207,7 @@ function StepsCard({ data, onConnect }: { data: HealthSnapshot; onConnect: () =>
           </div>
           {draft !== null && (
             <form
-              className="mb-3 flex gap-2"
+              className="relative mb-3 flex gap-2"
               onSubmit={(e) => {
                 e.preventDefault()
                 if (!valid) return
@@ -222,31 +244,26 @@ function StepsCard({ data, onConnect }: { data: HealthSnapshot; onConnect: () =>
           {empty && <p className="mt-3 text-sm text-muted">Aún no hay datos. {SYNC_HELP}</p>}
         </>
       )}
-    </Card>
+    </HistoryCard>
   )
 }
 
-const phases: { phase: SleepPhase; label: string; color: string }[] = [
-  { phase: 'deep', label: 'Profundo', color: 'bg-sleep' },
-  { phase: 'rem', label: 'REM', color: 'bg-sleep/65' },
-  { phase: 'light', label: 'Ligero', color: 'bg-sleep/35' },
-  { phase: 'asleep', label: 'Dormido', color: 'bg-sleep-soft' },
-  { phase: 'awake', label: 'Despierto', color: 'bg-muted' },
-]
-
-const clock = (iso: string) => new Date(iso).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
-
 function SleepCard({ data, onConnect }: { data: HealthSnapshot; onConnect: () => Promise<void> }) {
   const night = data.sleep
-  const present = phases
+  const present = sleepPhases
     .map((p) => ({ ...p, minutes: night?.stages.filter((s) => s.phase === p.phase).reduce((n, s) => n + s.minutes, 0) ?? 0 }))
     .filter((p) => p.minutes > 0)
 
   return (
-    <Card>
-      <CardTitle tone="sleep" Icon={MoonIcon}>
-        Sueño
-      </CardTitle>
+    <HistoryCard
+      to="/sueno"
+      label="Ver historial de sueño"
+      title={
+        <CardTitle tone="sleep" Icon={MoonIcon}>
+          Sueño
+        </CardTitle>
+      }
+    >
       {!data.permissions.sleep ? (
         <Missing what="el sueño" onConnect={onConnect} />
       ) : !night ? (
@@ -255,14 +272,14 @@ function SleepCard({ data, onConnect }: { data: HealthSnapshot; onConnect: () =>
         <>
           <p className="mt-2 text-4xl font-bold leading-none">{formatDuration(night.minutes)}</p>
           <p className="mt-2 text-sm text-muted">
-            {clock(night.start)} – {clock(night.end)}
+            {clockOf(night.start)} – {clockOf(night.end)}
           </p>
           {present.length > 0 && (
             <>
               {/* Las fases en orden, de acostarse a levantarse. */}
               <div aria-hidden className="mt-3 flex h-3 overflow-hidden rounded-full bg-sleep-soft/50">
                 {night.stages.map((s, i) => (
-                  <span key={i} className={phases.find((p) => p.phase === s.phase)!.color} style={{ flex: `${s.minutes} 1 0` }} />
+                  <span key={i} className={sleepPhases.find((p) => p.phase === s.phase)!.color} style={{ flex: `${s.minutes} 1 0` }} />
                 ))}
               </div>
               <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
@@ -277,6 +294,6 @@ function SleepCard({ data, onConnect }: { data: HealthSnapshot; onConnect: () =>
           )}
         </>
       )}
-    </Card>
+    </HistoryCard>
   )
 }
